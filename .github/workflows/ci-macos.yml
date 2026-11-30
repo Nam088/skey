@@ -78,6 +78,7 @@ jobs:
             -target arm64-apple-macos14.0 \
             -import-objc-header Support/BridgingHeader.h \
             -I "${{ github.workspace }}/core/skey-capi/include" \
+            -I Sources/CSKey/include \
             "${SWIFT_FILES[@]}" \
             "${{ github.workspace }}/core/target/universal/libskey.a" \
             -framework Cocoa \

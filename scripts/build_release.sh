@@ -77,6 +77,7 @@ swiftc -O -wmo \
     -target "arm64-apple-macos${MACOS_DEPLOYMENT_TARGET}" \
     -import-objc-header "$APP_DIR/Support/BridgingHeader.h" \
     -I "$REPO_DIR/core/skey-capi/include" \
+    -I "$APP_DIR/Sources/CSKey/include" \
     "${SWIFT_FILES[@]}" \
     "$REPO_DIR/core/target/aarch64-apple-darwin/release/libskey.a" \
     -framework Cocoa \
@@ -96,6 +97,7 @@ swiftc -O -wmo \
     -target "x86_64-apple-macos${MACOS_DEPLOYMENT_TARGET}" \
     -import-objc-header "$APP_DIR/Support/BridgingHeader.h" \
     -I "$REPO_DIR/core/skey-capi/include" \
+    -I "$APP_DIR/Sources/CSKey/include" \
     "${SWIFT_FILES[@]}" \
     "$REPO_DIR/core/target/x86_64-apple-darwin/release/libskey.a" \
     -framework Cocoa \
