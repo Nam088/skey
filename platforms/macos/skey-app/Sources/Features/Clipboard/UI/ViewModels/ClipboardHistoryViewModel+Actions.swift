@@ -88,6 +88,30 @@ public extension ClipboardHistoryViewModel {
         }
     }
 
+    func selectStackRange(to item: ClipboardItem) {
+        pasteStackSelected = false
+        let ordered = displayOrder
+        guard let targetIdx = ordered.firstIndex(where: { $0.id == item.id }) else {
+            toggleStack(item)
+            return
+        }
+        let anchorID = stackedItemIDs.last ?? selectedItemID
+        guard let anchorID, let anchorIdx = ordered.firstIndex(where: { $0.id == anchorID }) else {
+            toggleStack(item)
+            return
+        }
+        let step = anchorIdx <= targetIdx ? 1 : -1
+        var idx = anchorIdx
+        while true {
+            let id = ordered[idx].id
+            if !stackedItemIDs.contains(id) {
+                stackedItemIDs.append(id)
+            }
+            if idx == targetIdx { break }
+            idx += step
+        }
+    }
+
     func stackPosition(of item: ClipboardItem) -> Int? {
         guard let index = stackedItemIDs.firstIndex(of: item.id) else { return nil }
         return index + 1

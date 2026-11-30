@@ -32,9 +32,9 @@ public final class MacroSettings: NSObject, SettingsModule {
     ]
 
     public static let defaultConstants: [MacroConstant] = [
-        MacroConstant(key: "email", value: "nam077.work@gmail.com"),
+        MacroConstant(key: "email", value: "user@example.com"),
         MacroConstant(key: "sdt", value: "0901234567"),
-        MacroConstant(key: "ten", value: "Nguyễn Văn Nam")
+        MacroConstant(key: "ten", value: "Nguyễn Văn A")
     ]
 
     @Published public var items: [MacroItem] = []

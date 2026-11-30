@@ -14,7 +14,7 @@ public final class FloatingPanel: NSPanel {
             defer: false
         )
         self.isFloatingPanel = true
-        self.level = .floating
+        self.level = .popUpMenu
         self.isOpaque = false
         self.backgroundColor = .clear
         self.hasShadow = true

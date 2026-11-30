@@ -13,7 +13,7 @@ public struct SlideoutContentView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             ClipboardToolbarView(viewModel: viewModel)
 
             if viewModel.pasteStackSelected, !viewModel.pasteStackItems.isEmpty {
@@ -24,8 +24,8 @@ public struct SlideoutContentView: View {
                 emptyPreview
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.bottom, 10)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 12)
         .padding(.top, 8)
         .background(Color(nsColor: .windowBackgroundColor))
     }
@@ -33,11 +33,9 @@ public struct SlideoutContentView: View {
     private var emptyPreview: some View {
         VStack(spacing: 8) {
             Spacer()
-            Image(systemName: "sidebar.right")
-                .font(.system(size: 24, weight: .light))
-                .foregroundStyle(Color(nsColor: .tertiaryLabelColor))
+            SKeyIconBadge("sidebar.right", color: SKeyTheme.accent, size: 40, iconSize: 22)
             Text(L10n(.previewEmpty))
-                .font(.system(size: 11.5))
+                .font(.system(size: 12))
                 .foregroundStyle(Color(nsColor: .secondaryLabelColor))
             Spacer()
         }
@@ -56,13 +54,11 @@ public struct ClipboardToolbarView: View {
 
     public var body: some View {
         HStack(alignment: .center) {
-            HStack(spacing: 4) {
-                Image(systemName: headerIcon)
-                    .font(.system(size: 10, weight: .medium))
+            HStack(spacing: 8) {
+                SKeyIconBadge(headerIcon, color: SKeyTheme.accent)
                 Text(headerTitle)
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.system(size: 13, weight: .semibold))
             }
-            .foregroundColor(.secondary)
 
             Spacer()
 
@@ -94,7 +90,7 @@ public struct ClipboardToolbarView: View {
                 }
             }
         }
-        .frame(height: 24)
+        .frame(minHeight: 30)
     }
 
     private var headerTitle: String {
@@ -123,35 +119,13 @@ private struct ToolbarIconButton: View {
     var isDestructive: Bool = false
     let action: () -> Void
 
-    @State private var isHovered = false
-
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundColor(iconColor)
-                .frame(width: 24, height: 22)
-                .background(
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(backgroundColor)
-                )
-                .contentShape(Rectangle())
+            Image(skeyIcon: icon, size: 16)
+                .foregroundStyle(isActive ? SKeyTheme.accent : isDestructive ? Color.red.opacity(0.85) : Color.primary)
         }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        .buttonStyle(SKeyButtonStyle(isDestructive ? .destructive : .secondary, isSquare: true))
         .help(helpText)
-    }
-
-    private var iconColor: Color {
-        if isActive { return .accentColor }
-        if isHovered { return isDestructive ? .red : .primary }
-        return .secondary
-    }
-
-    private var backgroundColor: Color {
-        if isHovered {
-            return isDestructive ? Color.red.opacity(0.12) : Color.primary.opacity(0.08)
-        }
-        return Color.clear
+        .accessibilityLabel(helpText)
     }
 }

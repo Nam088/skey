@@ -13,6 +13,9 @@ public final class ClipboardMonitor: @unchecked Sendable {
     private var lastChangeCount: Int
     private var onCapture: (@Sendable (CapturedClipboardContent) -> Void)?
     private let captureQueue = DispatchQueue(label: "com.nam088.skey.clipboard.capture", qos: .utility)
+    private let stateLock = NSLock()
+    private var isCapturing = false
+    private var backoffUntil: Date = .distantPast
 
     public init(pollInterval: TimeInterval = 0.5) {
         self.pollInterval = pollInterval
@@ -39,40 +42,80 @@ public final class ClipboardMonitor: @unchecked Sendable {
     private func checkPasteboard() {
         let pasteboard = NSPasteboard.general
         guard pasteboard.changeCount != lastChangeCount else { return }
+
+        stateLock.lock()
+        let now = Date()
+        if isCapturing || now < backoffUntil {
+            stateLock.unlock()
+            return
+        }
+        isCapturing = true
+        stateLock.unlock()
+
         lastChangeCount = pasteboard.changeCount
 
         // Pasteboard capture may decode RTF/images and hash megabytes of data.
         // Keep the polling callback short and move expensive work off the main run loop.
         let callback = onCapture
-        captureQueue.async {
-            guard let captured = Self.capture(from: pasteboard) else { return }
+        captureQueue.async { [weak self] in
+            let startedAt = CFAbsoluteTimeGetCurrent()
+            let captured = Self.capture(from: pasteboard)
+            let elapsed = CFAbsoluteTimeGetCurrent() - startedAt
+
+            if let self {
+                self.stateLock.lock()
+                self.isCapturing = false
+                if elapsed > 2.0 {
+                    let backoffSeconds = min(elapsed * 2.0, 10.0)
+                    self.backoffUntil = Date().addingTimeInterval(backoffSeconds)
+                    skeyLog("Clipboard capture took \(String(format: "%.2f", elapsed))s; backing off for \(String(format: "%.1f", backoffSeconds))s", category: .clipboard)
+                }
+                self.stateLock.unlock()
+            }
+
+            guard let captured else { return }
             callback?(captured)
         }
+    }
+
+    private static func isTemporaryFileURL(_ url: URL) -> Bool {
+        let path = url.path
+        return path.hasPrefix("/var/folders/")
+            || path.hasPrefix("/private/var/folders/")
+            || path.hasPrefix("/tmp/")
+            || path.hasPrefix("/private/tmp/")
+            || path.contains("/TemporaryItems/")
     }
 
     public static func capture(from pasteboard: NSPasteboard) -> CapturedClipboardContent? {
         let markers = Set((pasteboard.types ?? []).map(\.rawValue))
         let sourceBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let saveText = AppSettings.shared.clipboard.saveText
+        let saveImages = AppSettings.shared.clipboard.saveImages
 
-        // 1. Files
+        // 1. Files (skip temporary file URLs when image data is present so screenshots/browser images capture as .image)
         if let fileURLs = pasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL],
            let fileURL = fileURLs.first, fileURL.isFileURL {
-            let fileSize = (try? FileManager.default.attributesOfItem(atPath: fileURL.path)[.size] as? Int) ?? 0
-            // Only embed inline payload for small files (<= 2MB) to prevent OOM on large file copies
-            let payload: Data? = fileSize <= 2 * 1024 * 1024 ? (try? Data(contentsOf: fileURL)) : nil
-            return CapturedClipboardContent(
-                contentType: .fileReference,
-                contentHash: sha256Hex(Data(fileURL.path.utf8)),
-                textContent: fileURL.lastPathComponent,
-                payloadData: payload,
-                payloadSizeBytes: fileSize,
-                sourceBundleID: sourceBundleID,
-                pasteboardTypeMarkers: markers
-            )
+            let hasImageData = markers.contains(NSPasteboard.PasteboardType.png.rawValue)
+                || markers.contains(NSPasteboard.PasteboardType.tiff.rawValue)
+            if !(hasImageData && isTemporaryFileURL(fileURL)) {
+                let fileSize = (try? FileManager.default.attributesOfItem(atPath: fileURL.path)[.size] as? Int) ?? 0
+                // Only embed inline payload for small files (<= 2MB) to prevent OOM on large file copies
+                let payload: Data? = fileSize <= 2 * 1024 * 1024 ? (try? Data(contentsOf: fileURL)) : nil
+                return CapturedClipboardContent(
+                    contentType: .fileReference,
+                    contentHash: sha256Hex(Data(fileURL.path.utf8)),
+                    textContent: fileURL.path,
+                    payloadData: payload,
+                    payloadSizeBytes: fileSize,
+                    sourceBundleID: sourceBundleID,
+                    pasteboardTypeMarkers: markers
+                )
+            }
         }
 
         // 2. Text / Rich Text (Prioritized: rich editors often attach redundant TIFF/PNG preview blobs)
-        if let string = pasteboard.string(forType: .string), !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if saveText, let string = pasteboard.string(forType: .string), !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if let rtf = pasteboard.data(forType: .rtf) {
                 return CapturedClipboardContent(
                     contentType: .richText,
@@ -98,7 +141,7 @@ public final class ClipboardMonitor: @unchecked Sendable {
         }
 
         // 3. RTF without plain text
-        if let rtf = pasteboard.data(forType: .rtf) {
+        if saveText, let rtf = pasteboard.data(forType: .rtf) {
             let plain = (try? NSAttributedString(data: rtf, options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil).string) ?? ""
             if !plain.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 return CapturedClipboardContent(
@@ -114,7 +157,7 @@ public final class ClipboardMonitor: @unchecked Sendable {
         }
 
         // 4. Standalone Images (Screenshots, copied image files from Preview/Finder)
-        if let pngData = pasteboard.data(forType: .png) {
+        if saveImages, let pngData = pasteboard.data(forType: .png) {
             return CapturedClipboardContent(
                 contentType: .image,
                 contentHash: sha256Hex(pngData),
@@ -124,7 +167,7 @@ public final class ClipboardMonitor: @unchecked Sendable {
                 sourceBundleID: sourceBundleID,
                 pasteboardTypeMarkers: markers
             )
-        } else if let tiffData = pasteboard.data(forType: .tiff) {
+        } else if saveImages, let tiffData = pasteboard.data(forType: .tiff) {
             let finalData: Data
             if let imageRep = NSBitmapImageRep(data: tiffData),
                let compressedPng = imageRep.representation(using: .png, properties: [:]) {
@@ -144,7 +187,7 @@ public final class ClipboardMonitor: @unchecked Sendable {
         }
 
         // 5. Plain text fallback
-        if let string = pasteboard.string(forType: .string), !string.isEmpty {
+        if saveText, let string = pasteboard.string(forType: .string), !string.isEmpty {
             let data = Data(string.utf8)
             return CapturedClipboardContent(
                 contentType: .plainText,
@@ -163,6 +206,11 @@ public final class ClipboardMonitor: @unchecked Sendable {
     public static func copyToPasteboard(_ item: ClipboardItem, payloadData: Data? = nil, asPlainText: Bool = false) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
+        defer {
+            if let bundleID = Bundle.main.bundleIdentifier {
+                pasteboard.setString(bundleID, forType: NSPasteboard.PasteboardType("org.nspasteboard.source"))
+            }
+        }
 
         if asPlainText || item.contentType == .plainText {
             if let text = item.textContent ?? (item.previewText.isEmpty ? nil : item.previewText) {

@@ -15,12 +15,7 @@ public struct ClipboardHistoryContentView: View {
 
     public var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color(nsColor: .windowBackgroundColor))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 0.5)
-                )
+            popupBackground
 
             VStack(spacing: 0) {
                 header
@@ -48,7 +43,7 @@ public struct ClipboardHistoryContentView: View {
                 viewModel.selectedRowSwiftUIFrame = rect
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .onAppear {
             viewModel.onCloseForAction = onClose
             viewModel.resetPresentationState()
@@ -59,15 +54,34 @@ public struct ClipboardHistoryContentView: View {
         }
     }
 
+    private var popupBackground: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+
+        return ZStack {
+            Color.clear
+                .skeyGlassSurface(in: shape)
+                .allowsHitTesting(false)
+
+            if #available(macOS 15.0, *) {
+                Color.clear
+                    .contentShape(shape)
+                    .gesture(WindowDragGesture())
+            } else {
+                ClipboardWindowDragBackground()
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
     // MARK: - Header
 
     private var header: some View {
         SearchFieldView(query: $viewModel.searchQuery) {
             viewModel.confirmSelection()
         }
-        .padding(.horizontal, 10)
-        .padding(.top, 10)
-        .padding(.bottom, 6)
+        .padding(.horizontal, 12)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
     }
 
     // MARK: - History Section
@@ -79,12 +93,13 @@ public struct ClipboardHistoryContentView: View {
                     stackItems: viewModel.pasteStackItems,
                     totalCount: viewModel.stackedItemIDs.count,
                     isSelected: viewModel.pasteStackSelected,
-                    onSelect: { viewModel.selectPasteStack() }
+                    onSelect: { viewModel.selectPasteStack() },
+                    onCancel: { viewModel.removePasteStack() }
                 )
                 .padding(.horizontal, ClipboardPopupUI.horizontalSeparatorPadding)
                 .padding(.top, ClipboardPopupUI.verticalSeparatorPadding)
 
-                Divider()
+                Divider().opacity(0.75)
                     .padding(.horizontal, ClipboardPopupUI.horizontalSeparatorPadding)
                     .padding(.vertical, ClipboardPopupUI.verticalSeparatorPadding)
             }
@@ -99,13 +114,9 @@ public struct ClipboardHistoryContentView: View {
                 pinsSection(showsBottomSeparator: false)
             }
         }
-        // When the mouse leaves the entire list area (including to outside the window),
-        // clear hover highlight and close any auto-opened preview.
         .onHover { hovering in
             if !hovering {
-                viewModel.selectedItemID = nil
-                viewModel.autoPreviewTask?.cancel()
-                viewModel.isPreviewOpen = false
+                viewModel.clearHoverSelection()
             }
         }
     }
@@ -113,16 +124,16 @@ public struct ClipboardHistoryContentView: View {
     @ViewBuilder
     private func pinsSection(showsBottomSeparator: Bool) -> some View {
         if !viewModel.pinnedItems.isEmpty {
-            Divider()
+            Divider().opacity(0.75)
                 .padding(.horizontal, ClipboardPopupUI.horizontalSeparatorPadding)
                 .padding(.vertical, ClipboardPopupUI.verticalSeparatorPadding)
 
             pinRows
 
             if showsBottomSeparator && !viewModel.unpinnedItems.isEmpty {
-                Divider()
+                Divider().opacity(0.75)
                     .padding(.horizontal, ClipboardPopupUI.horizontalSeparatorPadding)
-                    .padding(.vertical, 3)
+                    .padding(.vertical, 4)
             }
         }
     }
@@ -172,9 +183,12 @@ public struct ClipboardHistoryContentView: View {
     private var emptyState: some View {
         VStack(spacing: 8) {
             Spacer()
-            Image(systemName: viewModel.searchQuery.isEmpty ? "doc.on.clipboard" : "magnifyingglass")
-                .font(.system(size: 24, weight: .light))
-                .foregroundStyle(Color(nsColor: .tertiaryLabelColor))
+            SKeyIconBadge(
+                viewModel.searchQuery.isEmpty ? "doc.on.clipboard" : "magnifyingglass",
+                color: SKeyTheme.accent,
+                size: 40,
+                iconSize: 22
+            )
             Text(viewModel.searchQuery.isEmpty ? L10n(.clipboardEmpty) : L10n(.clipboardNoMatches))
                 .font(.system(size: 12))
                 .foregroundStyle(Color(nsColor: .secondaryLabelColor))
@@ -224,11 +238,15 @@ public struct ClipboardHistoryContentView: View {
             showApplicationIcons: viewModel.settings.showApplicationIcons,
             imageThumbnailHeight: CGFloat(viewModel.settings.imageThumbnailHeight),
             onHoverSelect: { id, hovering in viewModel.selectOnHover(id: id, hovering: hovering) },
+            onToggleStack: { viewModel.toggleStack(item) },
             onTogglePin: { Task { await viewModel.togglePin(item) } },
             onDelete: { Task { await viewModel.delete(item) } },
             onTap: {
-                if NSEvent.modifierFlags.contains(.command) {
+                let flags = NSEvent.modifierFlags.union(viewModel.currentModifierFlags)
+                if flags.contains(.command) {
                     viewModel.toggleStack(item)
+                } else if flags.contains(.shift) {
+                    viewModel.selectStackRange(to: item)
                 } else {
                     viewModel.selectRow(item)
                 }
@@ -240,34 +258,34 @@ public struct ClipboardHistoryContentView: View {
             Button {
                 viewModel.selectRow(item, asPlainText: false)
             } label: {
-                Label(L10n(.clipboardPaste), systemImage: "doc.on.clipboard")
+                SKeyIconLabel(L10n(.clipboardPaste), icon: "doc.on.clipboard")
             }
 
             if item.contentType == .richText || item.contentType == .plainText {
                 Button {
                     viewModel.selectRow(item, asPlainText: true)
                 } label: {
-                    Label(L10n(.clipboardPasteAsPlainText), systemImage: "text.alignleft")
+                    SKeyIconLabel(L10n(.clipboardPasteAsPlainText), icon: "text.alignleft")
                 }
             }
 
-            Divider()
+            Divider().opacity(0.75)
 
             Button {
                 Task { await viewModel.togglePin(item) }
             } label: {
-                Label(
+                SKeyIconLabel(
                     item.isPinned ? L10n(.clipboardUnpin) : L10n(.clipboardPin),
-                    systemImage: item.isPinned ? "pin.slash" : "pin"
+                    icon: item.isPinned ? "pin.slash" : "pin"
                 )
             }
 
-            Divider()
+            Divider().opacity(0.75)
 
             Button(role: .destructive) {
                 Task { await viewModel.delete(item) }
             } label: {
-                Label(L10n(.clipboardDelete), systemImage: "trash")
+                SKeyIconLabel(L10n(.clipboardDelete), icon: "trash")
             }
         }
         .background {
@@ -294,6 +312,22 @@ public struct ClipboardHistoryContentView: View {
             }
         }
         .padding(.horizontal, ClipboardPopupUI.horizontalPadding)
+    }
+}
+
+private struct ClipboardWindowDragBackground: NSViewRepresentable {
+    func makeNSView(context: Context) -> DragView {
+        DragView()
+    }
+
+    func updateNSView(_ view: DragView, context: Context) {}
+
+    final class DragView: NSView {
+        override var mouseDownCanMoveWindow: Bool { false }
+
+        override func mouseDown(with event: NSEvent) {
+            window?.performDrag(with: event)
+        }
     }
 }
 

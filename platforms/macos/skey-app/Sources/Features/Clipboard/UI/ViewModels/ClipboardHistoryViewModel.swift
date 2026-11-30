@@ -47,6 +47,7 @@ public final class ClipboardHistoryViewModel: ObservableObject {
     public let hoverThrottler = Throttler(delay: 0.03)
     public var searchTask: Task<Void, Never>?
     public var preloadTask: Task<Void, Never>?
+    private(set) var isPreviewOpenedByHover = false
     public var autoPreviewTask: Task<Void, Never>?
     public var eventsTask: Task<Void, Never>?
     public let store: ClipboardStore
@@ -186,8 +187,22 @@ public final class ClipboardHistoryViewModel: ObservableObject {
 
     public func togglePreview() {
         autoPreviewTask?.cancel()
+        isPreviewOpenedByHover = false
         isPreviewOpen.toggle()
         resize()
+    }
+
+    func openPreviewFromHover() {
+        isPreviewOpenedByHover = true
+        isPreviewOpen = true
+        resize()
+    }
+
+    func dismissHoverPreview() {
+        guard isPreviewOpenedByHover else { return }
+        isPreviewOpenedByHover = false
+        isPreviewOpen = false
+        clearHoverSelection()
     }
 
     public func setSlideoutWidth(_ width: CGFloat) {
@@ -215,8 +230,9 @@ public final class ClipboardHistoryViewModel: ObservableObject {
         scrollTargetID = firstID
         scrollResetToken = UUID()
         selectedRowSwiftUIFrame = nil
+        isPreviewOpenedByHover = false
         isPreviewOpen = false
-        pasteStackSelected = false
+        removePasteStack()
     }
 
     // MARK: - Data Loading & Search

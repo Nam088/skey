@@ -8,6 +8,7 @@ struct EngineDropDelegate: DropDelegate {
     let item: TranslationEngineConfig
     let translatorSettings: TranslatorSettings
     @Binding var draggingItem: TranslationEngineConfig?
+    let reduceMotion: Bool
 
     func dropEntered(info: DropInfo) {
         guard let dragging = draggingItem, dragging.id != item.id else { return }
@@ -16,7 +17,7 @@ struct EngineDropDelegate: DropDelegate {
               let to = currentList.firstIndex(where: { $0.id == item.id }) else { return }
 
         if from != to {
-            withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+            withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion)) {
                 var updated = currentList
                 updated.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
                 translatorSettings.engines = updated
@@ -49,18 +50,12 @@ public struct QuickActionButton: View {
         self.action = action
     }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     public var body: some View {
         Button(action: action) {
-            HStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(Color.indigo.opacity(isHovered ? 0.18 : 0.10))
-                        .frame(width: 26, height: 26)
-
-                    Image(systemName: icon)
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundColor(.indigo)
-                }
+            HStack(spacing: 12) {
+                SKeyIconBadge(icon, color: SKeyTheme.accent, size: 24)
 
                 Text(title)
                     .font(.system(size: 12, weight: .medium))
@@ -69,12 +64,11 @@ public struct QuickActionButton: View {
 
                 Spacer(minLength: 0)
 
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundColor(.secondary.opacity(isHovered ? 0.8 : 0.4))
+                Image(skeyIcon: "chevron.right", size: 16)
+                    .foregroundColor(.secondary.opacity(isHovered ? 0.75 : 0.35))
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(Color(NSColor.controlBackgroundColor).opacity(isHovered ? 0.95 : 0.6))
@@ -82,11 +76,11 @@ public struct QuickActionButton: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .stroke(
-                        isHovered ? Color.indigo.opacity(0.35) : Color(NSColor.separatorColor).opacity(0.3),
-                        lineWidth: isHovered ? 0.8 : 0.5
+                        Color(NSColor.separatorColor).opacity(isHovered ? 0.55 : 0.3),
+                        lineWidth: 1
                     )
             )
-            .animation(.easeInOut(duration: 0.15), value: isHovered)
+            .animation(SKeyTheme.motion(reduceMotion: reduceMotion, duration: 0.14), value: isHovered)
         }
         .buttonStyle(.plain)
         .onHover { hovering in
@@ -119,6 +113,7 @@ public struct ToolsSettingsTab: View {
     @State private var isTestingTranslation: Bool = false
     @State private var testError: String? = nil
     @State private var draggingEngine: TranslationEngineConfig?
+    @State private var expandedApiKeyEngineID: String? = nil
 
     private var subTabs: [SubTabItem] {
         [
@@ -130,11 +125,13 @@ public struct ToolsSettingsTab: View {
 
     public init() {}
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     public var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             SubTabBar(items: subTabs, selectedTab: $navState.toolsSubTab)
 
-            VStack(spacing: 14) {
+            VStack(spacing: 16) {
                 switch navState.toolsSubTab {
                 case 0:
                     translatorSection
@@ -146,14 +143,13 @@ public struct ToolsSettingsTab: View {
                     translatorSection
                 }
             }
-            .padding(.top, 2)
         }
     }
 
     // MARK: - 0. Dịch nhanh (Translator with Priority Ordering)
 
     private var translatorSection: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             // Card 1: Cài đặt phím tắt & ngôn ngữ
             SettingsGroup(title: L10n("tools.translator.title")) {
                 SettingsRow(
@@ -161,14 +157,13 @@ public struct ToolsSettingsTab: View {
                     subtitle: L10n("tools.translator.shortcutDesc"),
                     showDivider: true
                 ) {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         KeyCapBadge("⌥T")
 
                         Button(L10n("tools.translator.openHUD")) {
                             TranslationHUDController.shared.toggleHUD()
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
+                        .buttonStyle(SKeyButtonStyle(.primary))
                     }
                 }
 
@@ -177,16 +172,19 @@ public struct ToolsSettingsTab: View {
                     subtitle: L10n("tools.translator.targetLangDesc"),
                     showDivider: false
                 ) {
-                    Picker("", selection: $translatorSettings.targetLanguage) {
-                        Text(L10n("lang.vi")).tag("vi")
-                        Text(L10n("lang.en")).tag("en")
-                        Text(L10n("lang.ja")).tag("ja")
-                        Text(L10n("lang.zh")).tag("zh")
-                        Text(L10n("lang.ko")).tag("ko")
-                        Text(L10n("lang.fr")).tag("fr")
-                        Text(L10n("lang.de")).tag("de")
-                    }
-                    .frame(width: 140)
+                    SKeyDropdown(
+                        selection: $translatorSettings.targetLanguage,
+                        options: [
+                            SKeyDropdownOption("vi", title: L10n("lang.vi")),
+                            SKeyDropdownOption("en", title: L10n("lang.en")),
+                            SKeyDropdownOption("ja", title: L10n("lang.ja")),
+                            SKeyDropdownOption("zh", title: L10n("lang.zh")),
+                            SKeyDropdownOption("ko", title: L10n("lang.ko")),
+                            SKeyDropdownOption("fr", title: L10n("lang.fr")),
+                            SKeyDropdownOption("de", title: L10n("lang.de"))
+                        ],
+                        width: 150
+                    )
                 }
             }
 
@@ -198,7 +196,7 @@ public struct ToolsSettingsTab: View {
 
                         if index < translatorSettings.engines.count - 1 {
                             Divider()
-                                .opacity(0.4)
+                                .opacity(0.75)
                                 .padding(.leading, 16)
                         }
                     }
@@ -208,25 +206,25 @@ public struct ToolsSettingsTab: View {
             // Card 3: Thử nghiệm Dịch trực tiếp
             SettingsGroup(title: L10n("tools.translator.testTitle")) {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        TextField(L10n("tools.translator.testInputPlaceholder"), text: $testInput)
-                            .textFieldStyle(.roundedBorder)
+                    HStack(spacing: 8) {
+                        SKeyTextField(L10n("tools.translator.testInputPlaceholder"), text: $testInput) {
+                            runTestTranslation()
+                        }
 
                         Button {
                             runTestTranslation()
                         } label: {
                             HStack(spacing: 4) {
                                 if isTestingTranslation {
-                                    ProgressView().scaleEffect(0.6)
+                                    ProgressView().controlSize(.small)
                                 } else {
-                                    Image(systemName: "play.fill")
+                                    Image(skeyIcon: "play.fill")
                                 }
                                 Text(L10n("tools.translator.testBtn"))
                             }
-                            .font(.system(size: 11.5, weight: .medium))
+                            .font(.system(size: 12, weight: .medium))
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
+                        .buttonStyle(SKeyButtonStyle(.primary))
                         .disabled(isTestingTranslation || testInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
 
@@ -237,7 +235,7 @@ public struct ToolsSettingsTab: View {
                     }
 
                     if !testResult.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 8) {
                             HStack {
                                 Text(L10n("tools.translator.testOutput"))
                                     .font(.system(size: 11, weight: .semibold))
@@ -246,26 +244,23 @@ public struct ToolsSettingsTab: View {
                                 Spacer()
 
                                 if !testEngineUsed.isEmpty {
-                                    Text("\(testEngineUsed) • \(String(format: "%.0f", testLatency))ms")
-                                        .font(.system(size: 10, weight: .medium))
-                                        .foregroundColor(.blue)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(Color.blue.opacity(0.1))
-                                        .cornerRadius(4)
+                                    Text("\(testEngineUsed) · \(String(format: "%.0f", testLatency)) ms")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .monospacedDigit()
+                                        .foregroundColor(.secondary)
                                 }
                             }
 
                             Text(testResult)
-                                .font(.system(size: 12.5))
-                                .padding(10)
+                                .font(.system(size: 13))
+                                .padding(12)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(Color(NSColor.controlBackgroundColor))
-                                .cornerRadius(6)
+                                .background(Color.primary.opacity(0.04))
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
                     }
                 }
-                .padding(14)
+                .padding(16)
             }
         }
     }
@@ -277,43 +272,42 @@ public struct ToolsSettingsTab: View {
         let isDragging = draggingEngine?.id == engine.id
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                // Drag / Reorder Handle
-                Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.secondary.opacity(0.5))
-                    .frame(width: 14)
+                // Compact Left Cluster: Drag Handle + Priority Index + Engine Icon (total width = 78pt)
+                HStack(spacing: 8) {
+                    Image(skeyIcon: "line.3.horizontal", size: 16)
+                        .foregroundColor(.secondary.opacity(0.75))
+                        .frame(width: 18)
 
-                // Priority Badge
-                Text("\(index + 1)")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundColor(.secondary)
-                    .frame(width: 18, height: 18)
-                    .background(Color(NSColor.quaternaryLabelColor).opacity(0.3))
-                    .clipShape(Circle())
+                    Text("\(index + 1)")
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundColor(.secondary)
+                        .frame(width: 20, height: 20)
+                        .background(Color.primary.opacity(0.06))
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 
-                // Engine Icon
-                Image(systemName: engine.type.icon)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(engine.type.badgeColor)
-                    .frame(width: 28, height: 28)
-                    .background(engine.type.badgeColor.opacity(0.12))
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    SKeyIconBadge(
+                        engine.type.icon,
+                        color: engine.isEnabled ? engine.type.badgeColor : .secondary
+                    )
+                }
 
                 // Title & Subtitle
-                VStack(alignment: .leading, spacing: 1.5) {
-                    HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
                         Text(engine.type.displayName)
                             .font(.system(size: 13, weight: .medium))
                             .foregroundColor(.primary)
+                            .lineLimit(1)
 
                         if engine.type.isFreeNoKeyRequired {
                             Text(L10n("tools.translator.freeBadge"))
-                                .font(.system(size: 9.5, weight: .semibold))
+                                .font(.system(size: 11, weight: .semibold))
                                 .foregroundColor(.green)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
                                 .background(Color.green.opacity(0.12))
-                                .cornerRadius(4)
+                                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                         }
                     }
 
@@ -323,38 +317,81 @@ public struct ToolsSettingsTab: View {
                         .lineLimit(1)
                 }
 
-                Spacer(minLength: 12)
+                Spacer(minLength: 8)
 
-                // Subtle Up/Down buttons
-                HStack(spacing: 2) {
+                // Compact API Key Toggle Button (for non-free engines)
+                if !engine.type.isFreeNoKeyRequired {
+                    let isExpanded = expandedApiKeyEngineID == engine.id
+                    let hasKey = !engine.apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     Button {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                        withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion, duration: 0.16)) {
+                            expandedApiKeyEngineID = isExpanded ? nil : engine.id
+                        }
+                    } label: {
+                        Image(skeyIcon: hasKey ? "key.fill" : "key", size: 16)
+                            .foregroundColor(
+                                isExpanded
+                                    ? SKeyTheme.accent
+                                    : (hasKey ? .green : .primary.opacity(0.72))
+                            )
+                            .frame(width: 26, height: 24)
+                            .background(
+                                isExpanded
+                                    ? SKeyTheme.accent.opacity(0.12)
+                                    : (hasKey ? Color.green.opacity(0.10) : Color(NSColor.textBackgroundColor))
+                            )
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .strokeBorder(
+                                        isExpanded
+                                            ? SKeyTheme.accent.opacity(0.6)
+                                            : (hasKey ? Color.green.opacity(0.4) : Color(NSColor.separatorColor).opacity(0.85)),
+                                        lineWidth: 1
+                                    )
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .help(L10n("tools.translator.apiKeyPlaceholder"))
+                }
+
+                // Unified Compact Up/Down Stepper Control
+                HStack(spacing: 0) {
+                    Button {
+                        withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion, duration: 0.16)) {
                             translatorSettings.moveEngineUp(at: index)
                         }
                     } label: {
-                        Image(systemName: "chevron.up")
-                            .font(.system(size: 10, weight: .bold))
-                            .frame(width: 20, height: 20)
+                        Image(skeyIcon: "chevron.up", size: 16)
+                            .frame(width: 24, height: 24)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .foregroundColor(index == 0 ? .secondary.opacity(0.3) : .secondary)
+                    .foregroundColor(index == 0 ? .secondary.opacity(0.28) : .primary.opacity(0.8))
                     .disabled(index == 0)
 
+                    Divider()
+                        .frame(height: 14)
+
                     Button {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                        withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion, duration: 0.16)) {
                             translatorSettings.moveEngineDown(at: index)
                         }
                     } label: {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 10, weight: .bold))
-                            .frame(width: 20, height: 20)
+                        Image(skeyIcon: "chevron.down", size: 16)
+                            .frame(width: 24, height: 24)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .foregroundColor(index == translatorSettings.engines.count - 1 ? .secondary.opacity(0.3) : .secondary)
+                    .foregroundColor(index == translatorSettings.engines.count - 1 ? .secondary.opacity(0.28) : .primary.opacity(0.8))
                     .disabled(index == translatorSettings.engines.count - 1)
                 }
+                .background(Color(NSColor.textBackgroundColor))
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(Color(NSColor.separatorColor).opacity(0.85), lineWidth: 0.5)
+                )
 
                 // Enable Toggle
                 Toggle("", isOn: Binding(
@@ -363,29 +400,24 @@ public struct ToolsSettingsTab: View {
                 ))
                 .toggleStyle(.switch)
                 .controlSize(.small)
+                .labelsHidden()
             }
 
-            // API Key Input for Non-free engines
-            if !engine.type.isFreeNoKeyRequired {
-                HStack(spacing: 8) {
-                    Image(systemName: "key.fill")
-                        .font(.system(size: 10.5))
-                        .foregroundColor(.secondary)
-
-                    SecureField(L10n("tools.translator.apiKeyPlaceholder"), text: Binding(
+            // Expandable API Key Input (shown on demand when clicking Key button)
+            if !engine.type.isFreeNoKeyRequired && expandedApiKeyEngineID == engine.id {
+                SKeySecureField(
+                    L10n("tools.translator.apiKeyPlaceholder"),
+                    text: Binding(
                         get: { engine.apiKey },
                         set: { translatorSettings.updateApiKey(for: engine.type, key: $0) }
-                    ))
-                    .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 11))
-                    .controlSize(.small)
-                }
-                .padding(.leading, 62)
-                .padding(.trailing, 4)
+                    )
+                )
+                .padding(.leading, 92)
+                .transition(.opacity)
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 12)
         .background(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(isDragging ? Color.accentColor.opacity(0.08) : Color.clear)
@@ -400,7 +432,8 @@ public struct ToolsSettingsTab: View {
             delegate: EngineDropDelegate(
                 item: engine,
                 translatorSettings: translatorSettings,
-                draggingItem: $draggingEngine
+                draggingItem: $draggingEngine,
+                reduceMotion: reduceMotion
             )
         )
     }
@@ -436,7 +469,7 @@ public struct ToolsSettingsTab: View {
     // MARK: - 1. Tiện ích & Vệ sinh (Utilities & Cleaner)
 
     private var utilitiesSection: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 20) {
             // Card 1: Lau màn hình & Vệ sinh phím
             SettingsGroup(title: L10n("cleaner.title")) {
                 SettingsRow(
@@ -447,31 +480,30 @@ public struct ToolsSettingsTab: View {
                     Button {
                         KeyboardCleanerController.shared.startCleaning()
                     } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "lock.fill")
+                        HStack(spacing: 8) {
+                            Image(skeyIcon: "lock.fill")
                             Text(L10n("cleaner.action.start"))
                         }
                         .font(.system(size: 12, weight: .medium))
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.orange)
+                    .buttonStyle(SKeyButtonStyle(.primary))
                 }
             }
 
             // Card 2: Xử lý nhanh Clipboard & Chuyển mã
             SettingsGroup(title: L10n("tools.section.quickText")) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     Text(L10n("tools.quickText.desc"))
                         .font(.system(size: 12))
                         .foregroundColor(.secondary)
 
                     // Subsection 1: Chuyển đổi bảng mã (2x2 Grid)
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Text(L10n("tools.quick.encodingHeader"))
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.system(size: 11, weight: .semibold))
                             .foregroundColor(.secondary)
 
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 8) {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                             quickButton(title: L10n("tools.action.tcvn3ToUnicode"), action: .tcvn3ToUnicode)
                             quickButton(title: L10n("tools.action.unicodeToTcvn3"), action: .unicodeToTcvn3)
                             quickButton(title: L10n("tools.action.vniToUnicode"), action: .vniToUnicode)
@@ -479,16 +511,15 @@ public struct ToolsSettingsTab: View {
                         }
                     }
 
-                    Divider()
-                        .padding(.vertical, 2)
+                    Divider().opacity(0.75)
 
                     // Subsection 2: Kiểu chữ & Dấu (2x2 Grid)
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Text(L10n("tools.quick.caseHeader"))
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.system(size: 11, weight: .semibold))
                             .foregroundColor(.secondary)
 
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 8) {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                             quickButton(title: L10n("tools.action.toUppercase"), action: .toUppercase)
                             quickButton(title: L10n("tools.action.toLowercase"), action: .toLowercase)
                             quickButton(title: L10n("tools.action.toTitleCase"), action: .toTitleCase)
@@ -497,17 +528,18 @@ public struct ToolsSettingsTab: View {
                     }
 
                     if let feedback = quickActionFeedback {
-                        HStack(spacing: 6) {
-                            Image(systemName: "checkmark.circle.fill")
+                        HStack(spacing: 8) {
+                            Image(skeyIcon: "checkmark.circle.fill")
                                 .foregroundColor(.green)
                             Text(feedback)
-                                .font(.system(size: 11.5, weight: .medium))
+                                .font(.system(size: 12, weight: .medium))
                                 .foregroundColor(.green)
                         }
                         .transition(.opacity)
                         .padding(.top, 4)
                     }
                 }
+                .padding(16)
             }
         }
     }
@@ -516,11 +548,11 @@ public struct ToolsSettingsTab: View {
         QuickActionButton(title: title, icon: action.icon) {
             let success = TextTransformService.shared.transformClipboard(action: action)
             if success {
-                withAnimation {
+                withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion)) {
                     quickActionFeedback = L10n("tools.quickText.success")
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-                    withAnimation {
+                    withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion)) {
                         quickActionFeedback = nil
                     }
                 }
@@ -533,79 +565,100 @@ public struct ToolsSettingsTab: View {
     private var converterSection: some View {
         VStack(spacing: 16) {
             SettingsGroup(title: L10n("tools.section.converter")) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     // Selector Row
-                    HStack(spacing: 14) {
+                    HStack(alignment: .bottom, spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(L10n("tools.converter.source"))
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundColor(.secondary)
 
-                            Picker("", selection: $sourceFormat) {
-                                Text("TCVN3 (ABC)").tag("TCVN3")
-                                Text("VNI Windows").tag("VNI")
-                                Text("Unicode").tag("Unicode")
-                            }
-                            .frame(width: 140)
-                            .labelsHidden()
+                            SKeyDropdown(
+                                selection: $sourceFormat,
+                                options: [
+                                    SKeyDropdownOption("TCVN3", title: "TCVN3 (ABC)"),
+                                    SKeyDropdownOption("VNI", title: "VNI Windows"),
+                                    SKeyDropdownOption("Unicode", title: "Unicode")
+                                ],
+                                width: 156
+                            )
                         }
 
                         Button {
                             swapFormats()
                         } label: {
-                            Image(systemName: "arrow.left.arrow.right")
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundColor(.indigo)
-                                .padding(8)
-                                .background(Color(NSColor.quaternaryLabelColor).opacity(0.2))
-                                .clipShape(Circle())
+                            Image(skeyIcon: "arrow.left.arrow.right", size: 16)
+                                .foregroundColor(SKeyTheme.accent)
                         }
-                        .buttonStyle(.plain)
-                        .padding(.top, 14)
+                        .buttonStyle(SKeyButtonStyle(.secondary))
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text(L10n("tools.converter.target"))
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundColor(.secondary)
 
-                            Picker("", selection: $targetFormat) {
-                                Text("Unicode").tag("Unicode")
-                                Text("TCVN3 (ABC)").tag("TCVN3")
-                                Text("VNI Windows").tag("VNI")
-                            }
-                            .frame(width: 140)
-                            .labelsHidden()
+                            SKeyDropdown(
+                                selection: $targetFormat,
+                                options: [
+                                    SKeyDropdownOption("Unicode", title: "Unicode"),
+                                    SKeyDropdownOption("TCVN3", title: "TCVN3 (ABC)"),
+                                    SKeyDropdownOption("VNI", title: "VNI Windows")
+                                ],
+                                width: 156
+                            )
                         }
 
                         Spacer()
                     }
 
+                    Divider()
+                        .opacity(0.75)
+
                     // Source Input
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(L10n("tools.converter.input"))
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(.primary)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(L10n("tools.converter.input"))
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundColor(.primary)
+
+                            Spacer()
+
+                            if !sourceText.isEmpty {
+                                Text("\(sourceText.count)")
+                                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundColor(.secondary)
+
+                                Button {
+                                    sourceText = ""
+                                    targetText = ""
+                                } label: {
+                                    Image(skeyIcon: "xmark.circle.fill", size: 16)
+                                        .foregroundColor(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
 
                         MacroTextArea(
                             placeholder: L10n("tools.converter.placeholder"),
                             text: $sourceText,
-                            minHeight: 75
+                            minHeight: 88
                         )
                     }
 
                     // Convert Buttons
-                    HStack {
+                    HStack(spacing: 8) {
                         Button {
                             performConvert()
                         } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "arrow.triangle.2.circlepath")
+                            HStack(spacing: 6) {
+                                Image(skeyIcon: "arrow.triangle.2.circlepath")
                                 Text(L10n("tools.converter.convert"))
                             }
-                            .font(.system(size: 12, weight: .semibold))
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.indigo)
+                        .buttonStyle(SKeyButtonStyle(.primary))
+                        .disabled(sourceText.isEmpty)
 
                         if !targetText.isEmpty {
                             Button {
@@ -616,13 +669,12 @@ public struct ToolsSettingsTab: View {
                                     isCopied = false
                                 }
                             } label: {
-                                HStack(spacing: 4) {
-                                    Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
+                                HStack(spacing: 6) {
+                                    Image(skeyIcon: isCopied ? "checkmark" : "doc.on.doc")
                                     Text(isCopied ? L10n("tools.converter.copied") : L10n("tools.converter.copy"))
                                 }
-                                .font(.system(size: 12))
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(SKeyButtonStyle(.secondary))
                         }
 
                         Spacer()
@@ -630,7 +682,10 @@ public struct ToolsSettingsTab: View {
 
                     // Converted Output
                     if !targetText.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
+                        Divider()
+                            .opacity(0.75)
+
+                        VStack(alignment: .leading, spacing: 8) {
                             Text(L10n("tools.converter.output"))
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundColor(.primary)
@@ -638,11 +693,12 @@ public struct ToolsSettingsTab: View {
                             MacroTextArea(
                                 placeholder: "",
                                 text: .constant(targetText),
-                                minHeight: 75
+                                minHeight: 88
                             )
                         }
                     }
                 }
+                .padding(16)
             }
         }
     }

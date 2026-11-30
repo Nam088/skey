@@ -39,13 +39,17 @@ let package = Package(
             linkerSettings: [
                 .unsafeFlags([
                     "-L../../../core/target/release",
-                    "-lskey"
+                    "-lskey",
+                    "-Xlinker", "-weak_framework", "-Xlinker", "Translation"
                 ]),
                 .linkedFramework("Cocoa"),
                 .linkedFramework("ApplicationServices"),
                 .linkedFramework("Carbon"),
                 .linkedFramework("SwiftUI"),
                 .linkedFramework("CryptoKit"),
+                .linkedFramework("Vision"),
+                .linkedFramework("NaturalLanguage"),
+                .linkedFramework("ImageIO"),
                 .linkedLibrary("sqlite3")
             ]
         ),

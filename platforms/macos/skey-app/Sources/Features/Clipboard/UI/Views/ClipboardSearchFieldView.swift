@@ -7,11 +7,13 @@ public struct NativeSearchField: NSViewRepresentable {
     @Binding var text: String
     var placeholder: String
     var onSubmit: () -> Void
+    var onFocusChanged: (Bool) -> Void
 
-    public init(text: Binding<String>, placeholder: String = "Search clipboard history...", onSubmit: @escaping () -> Void) {
+    public init(text: Binding<String>, placeholder: String = "Search clipboard history...", onSubmit: @escaping () -> Void, onFocusChanged: @escaping (Bool) -> Void = { _ in }) {
         self._text = text
         self.placeholder = placeholder
         self.onSubmit = onSubmit
+        self.onFocusChanged = onFocusChanged
     }
 
     public func makeCoordinator() -> Coordinator {
@@ -34,6 +36,7 @@ public struct NativeSearchField: NSViewRepresentable {
     }
 
     public func updateNSView(_ nsView: FocusSearchTextField, context: Context) {
+        context.coordinator.parent = self
         if nsView.stringValue != text {
             nsView.stringValue = text
         }
@@ -44,6 +47,14 @@ public struct NativeSearchField: NSViewRepresentable {
 
         init(_ parent: NativeSearchField) {
             self.parent = parent
+        }
+
+        public func controlTextDidBeginEditing(_ notification: Notification) {
+            parent.onFocusChanged(true)
+        }
+
+        public func controlTextDidEndEditing(_ notification: Notification) {
+            parent.onFocusChanged(false)
         }
 
         public func controlTextDidChange(_ obj: Notification) {
@@ -76,6 +87,8 @@ public final class FocusSearchTextField: NSTextField {
 public struct SearchFieldView: View {
     @Binding var query: String
     let submitAction: () -> Void
+    @State private var isFocused = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(query: Binding<String>, submitAction: @escaping () -> Void) {
         self._query = query
@@ -84,39 +97,31 @@ public struct SearchFieldView: View {
 
     public var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Color.accentColor.opacity(0.85))
+            Image(skeyIcon: "magnifyingglass", size: 16)
+                .foregroundStyle(SKeyTheme.accent)
 
             NativeSearchField(
                 text: $query,
                 placeholder: L10n(.clipboardSearchPlaceholder),
-                onSubmit: submitAction
+                onSubmit: submitAction,
+                onFocusChanged: { isFocused = $0 }
             )
-            .frame(height: 22)
+            .frame(height: 20)
 
             if !query.isEmpty {
                 Button {
                     query = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Color.secondary.opacity(0.7))
+                    Image(skeyIcon: "xmark.circle.fill", size: 16)
+                        .foregroundStyle(Color.secondary.opacity(0.75))
                 }
                 .buttonStyle(.plain)
-                .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                .transition(.opacity)
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 12)
         .frame(height: 32)
-        .background {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.6))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(Color.accentColor.opacity(0.4), lineWidth: 1)
-                )
-        }
-        .animation(.easeInOut(duration: 0.15), value: query.isEmpty)
+        .skeySearchSurface(isFocused: isFocused, usesGlass: false)
+        .animation(SKeyTheme.motion(reduceMotion: reduceMotion, duration: 0.14), value: query.isEmpty)
     }
 }

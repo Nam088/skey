@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import Foundation
 
 // MARK: - ClipboardFeature
@@ -15,6 +16,7 @@ public final class ClipboardFeature: NSObject, Feature {
     public let store: ClipboardStore
     private let monitor = ClipboardMonitor.shared
     public private(set) var popupController: ClipboardHistoryPopupController?
+    private var isPausedState = false
 
     public override init() {
         self.store = ClipboardStore()
@@ -60,7 +62,7 @@ public final class ClipboardFeature: NSObject, Feature {
     public func togglePopup(relativeTo button: NSStatusBarButton? = nil) {
         guard isEnabled else { return }
         MainActor.assumeIsolated {
-            self.popupController?.toggle(relativeTo: button)
+            self.popupController?.handleShortcutTrigger(relativeTo: button)
         }
     }
 
@@ -81,13 +83,17 @@ public final class ClipboardFeature: NSObject, Feature {
 
     private func handlePaste(items: [ClipboardItem], asPlainText: Bool) {
         guard !items.isEmpty else { return }
+        let effectivePlainText = asPlainText || AppSettings.shared.clipboard.pasteAsPlainText
+        let shouldAutoPaste = AppSettings.shared.clipboard.autoPaste
 
         Task {
             if items.count == 1, let item = items.first {
                 let payload = await store.loadPayloadData(for: item)
                 await MainActor.run {
-                    ClipboardMonitor.copyToPasteboard(item, payloadData: payload, asPlainText: asPlainText)
-                    self.triggerSystemPaste()
+                    ClipboardMonitor.copyToPasteboard(item, payloadData: payload, asPlainText: effectivePlainText)
+                    if shouldAutoPaste {
+                        self.triggerSystemPaste()
+                    }
                 }
             } else {
                 // Multi-item Paste Stack: concatenate text
@@ -95,20 +101,23 @@ public final class ClipboardFeature: NSObject, Feature {
                 await MainActor.run {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(combinedText, forType: .string)
-                    self.triggerSystemPaste()
+                    if shouldAutoPaste {
+                        self.triggerSystemPaste()
+                    }
                 }
             }
         }
     }
 
     private func triggerSystemPaste() {
+        let vKeyCode = Self.resolveVirtualKeyCode(for: "v") ?? KeyConstants.kVK_ANSI_V
         // Short delay to allow target application to regain active window focus
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
             guard let source = CGEventSource(stateID: .combinedSessionState) else { return }
             source.setLocalEventsFilterDuringSuppressionState([.permitLocalMouseEvents, .permitLocalKeyboardEvents], state: .eventSuppressionStateSuppressionInterval)
 
-            let keyDown = CGEvent(keyboardEventSource: source, virtualKey: KeyConstants.kVK_ANSI_V, keyDown: true)
-            let keyUp   = CGEvent(keyboardEventSource: source, virtualKey: KeyConstants.kVK_ANSI_V, keyDown: false)
+            let keyDown = CGEvent(keyboardEventSource: source, virtualKey: vKeyCode, keyDown: true)
+            let keyUp   = CGEvent(keyboardEventSource: source, virtualKey: vKeyCode, keyDown: false)
 
             keyDown?.flags = .maskCommand
             keyUp?.flags = []
@@ -119,6 +128,44 @@ public final class ClipboardFeature: NSObject, Feature {
             keyDown?.post(tap: .cghidEventTap)
             keyUp?.post(tap: .cghidEventTap)
         }
+    }
+
+    private static func resolveVirtualKeyCode(for targetChar: Character) -> CGKeyCode? {
+        guard let inputSource = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+              let layoutDataRef = TISGetInputSourceProperty(inputSource, kTISPropertyUnicodeKeyLayoutData) else {
+            return nil
+        }
+        let layoutData = unsafeBitCast(layoutDataRef, to: CFData.self)
+        guard let dataPtr = CFDataGetBytePtr(layoutData) else { return nil }
+        let keyboardLayout = UnsafePointer<UCKeyboardLayout>(OpaquePointer(dataPtr))
+        let target = String(targetChar).lowercased()
+
+        var deadKeyState: UInt32 = 0
+        var chars = [UniChar](repeating: 0, count: 4)
+        var actualLength: Int = 0
+
+        for keyCode in UInt16(0)...UInt16(127) {
+            deadKeyState = 0
+            let status = UCKeyTranslate(
+                keyboardLayout,
+                keyCode,
+                UInt16(kUCKeyActionDisplay),
+                0,
+                UInt32(LMGetKbdType()),
+                OptionBits(kUCKeyTranslateNoDeadKeysBit),
+                &deadKeyState,
+                chars.count,
+                &actualLength,
+                &chars
+            )
+            if status == noErr, actualLength > 0 {
+                let str = String(utf16CodeUnits: chars, count: actualLength).lowercased()
+                if str == target {
+                    return CGKeyCode(keyCode)
+                }
+            }
+        }
+        return nil
     }
 
     // MARK: - Menu Builder
@@ -136,10 +183,41 @@ public final class ClipboardFeature: NSObject, Feature {
         openPopupItem.target = self
         items.append(openPopupItem)
 
+        let pauseTitle = L10n(isPausedState ? "clipboard.menu.resume" : "clipboard.menu.pause")
+        let pauseItem = NSMenuItem(
+            title: pauseTitle,
+            action: #selector(togglePauseClicked),
+            keyEquivalent: ""
+        )
+        pauseItem.target = self
+        items.append(pauseItem)
+
+        let ignoreNextItem = NSMenuItem(
+            title: L10n("clipboard.menu.ignoreNext"),
+            action: #selector(ignoreNextCopyClicked),
+            keyEquivalent: ""
+        )
+        ignoreNextItem.target = self
+        items.append(ignoreNextItem)
+
         return items
     }
 
     @objc public func openClipboardPopupClicked() {
         togglePopup()
+    }
+
+    @objc public func togglePauseClicked() {
+        isPausedState.toggle()
+        let paused = isPausedState
+        Task {
+            await store.setPaused(paused)
+        }
+    }
+
+    @objc public func ignoreNextCopyClicked() {
+        Task {
+            await store.ignoreNextCopy()
+        }
     }
 }

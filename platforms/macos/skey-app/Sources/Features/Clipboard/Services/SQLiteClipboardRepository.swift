@@ -256,6 +256,49 @@ public final class SQLiteClipboardRepository: ClipboardRepository, @unchecked Se
         }
     }
 
+    public func updateTextContent(itemID: UUID, textContent: String, previewText: String, normalizedSearchText: String) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            queue.async {
+                let sql = "UPDATE clipboardItem SET textContent = ?, previewText = ?, normalizedSearchText = ? WHERE id = ?;"
+                var statement: OpaquePointer?
+                if sqlite3_prepare_v2(self.db, sql, -1, &statement, nil) == SQLITE_OK {
+                    textContent.withCString { _ = sqlite3_bind_text(statement, 1, $0, -1, SQLITE_TRANSIENT) }
+                    previewText.withCString { _ = sqlite3_bind_text(statement, 2, $0, -1, SQLITE_TRANSIENT) }
+                    normalizedSearchText.withCString { _ = sqlite3_bind_text(statement, 3, $0, -1, SQLITE_TRANSIENT) }
+                    itemID.uuidString.withCString { _ = sqlite3_bind_text(statement, 4, $0, -1, SQLITE_TRANSIENT) }
+                    sqlite3_step(statement)
+                    sqlite3_finalize(statement)
+                }
+                continuation.resume()
+            }
+        }
+    }
+
+    public func updateNormalizedSearchText(itemID: UUID, normalizedSearchText: String) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            queue.async {
+                let sql = "UPDATE clipboardItem SET normalizedSearchText = ? WHERE id = ? AND hasFullPayload = 1;"
+                var statement: OpaquePointer?
+                var status = sqlite3_prepare_v2(self.db, sql, -1, &statement, nil)
+                defer { sqlite3_finalize(statement) }
+                if status == SQLITE_OK {
+                    normalizedSearchText.withCString { _ = sqlite3_bind_text(statement, 1, $0, -1, SQLITE_TRANSIENT) }
+                    itemID.uuidString.withCString { _ = sqlite3_bind_text(statement, 2, $0, -1, SQLITE_TRANSIENT) }
+                    status = sqlite3_step(statement)
+                }
+                if status == SQLITE_DONE {
+                    continuation.resume()
+                } else {
+                    continuation.resume(throwing: NSError(
+                        domain: "SQLiteClipboardRepository",
+                        code: Int(status),
+                        userInfo: [NSLocalizedDescriptionKey: String(cString: sqlite3_errmsg(self.db))]
+                    ))
+                }
+            }
+        }
+    }
+
     public func delete(itemID: UUID) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             queue.async {

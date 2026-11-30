@@ -4,6 +4,7 @@ import SwiftUI
 // MARK: - Footer (Views/FooterView.swift Parity)
 
 public struct ClipboardFooterView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject public var viewModel: ClipboardHistoryViewModel
     public let onClose: () -> Void
 
@@ -17,16 +18,17 @@ public struct ClipboardFooterView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            Divider()
+            Divider().opacity(0.75)
                 .padding(.horizontal, ClipboardPopupUI.horizontalSeparatorPadding)
                 .padding(.bottom, ClipboardPopupUI.verticalSeparatorPadding)
 
             ZStack {
                 ClipboardFooterActionRow(
                     title: L10n(.clearClipboard),
+                    icon: "trash",
                     shortcut: "⌘⌥⌫"
                 ) {
-                    withAnimation(.easeInOut(duration: 0.15)) {
+                    withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion, duration: 0.15)) {
                         viewModel.requestClear()
                     }
                 }
@@ -34,9 +36,10 @@ public struct ClipboardFooterView: View {
 
                 ClipboardFooterActionRow(
                     title: L10n(.clearAllClipboard),
+                    icon: "trash",
                     shortcut: "⌘⌥⇧⌫"
                 ) {
-                    withAnimation(.easeInOut(duration: 0.15)) {
+                    withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion, duration: 0.15)) {
                         viewModel.requestClearAll()
                     }
                 }
@@ -47,15 +50,15 @@ public struct ClipboardFooterView: View {
                 showClearAll = viewModel.clearAllModifiersPressed
             }
 
-            ClipboardFooterActionRow(title: L10n(.clipboardSettings), shortcut: "⌘,") {
+            ClipboardFooterActionRow(title: L10n(.clipboardSettings), icon: "gearshape.fill", shortcut: "⌘,") {
                 viewModel.openPreferences()
             }
 
-            ClipboardFooterActionRow(title: L10n(.clipboardAbout)) {
+            ClipboardFooterActionRow(title: L10n(.clipboardAbout), icon: "info.circle.fill") {
                 showAbout()
             }
 
-            ClipboardFooterActionRow(title: L10n(.clipboardQuit), shortcut: "⌘Q") {
+            ClipboardFooterActionRow(title: L10n(.clipboardQuit), icon: "xmark.circle.fill", shortcut: "⌘Q") {
                 onClose()
                 NSApp.terminate(nil)
             }
@@ -64,9 +67,7 @@ public struct ClipboardFooterView: View {
         .padding(.bottom, ClipboardPopupUI.verticalPadding)
         .onHover { hovering in
             if hovering {
-                viewModel.selectedItemID = nil
-                viewModel.autoPreviewTask?.cancel()
-                viewModel.isPreviewOpen = false
+                viewModel.clearHoverSelection()
             }
         }
     }
@@ -86,39 +87,38 @@ public struct ClipboardFooterView: View {
 
 public struct ClipboardFooterActionRow: View {
     public let title: String
+    public let icon: String?
     public let shortcut: String?
     public let action: () -> Void
     @State private var isHovered = false
 
-    public init(title: String, shortcut: String? = nil, action: @escaping () -> Void) {
+    public init(title: String, icon: String? = nil, shortcut: String? = nil, action: @escaping () -> Void) {
         self.title = title
+        self.icon = icon
         self.shortcut = shortcut
         self.action = action
     }
 
     public var body: some View {
         Button(action: action) {
-            HStack {
+            HStack(spacing: 8) {
+                if let icon {
+                    Image(skeyIcon: icon, size: 16)
+                        .foregroundStyle(isHovered ? SKeyTheme.accent : Color.secondary)
+                }
                 Text(title)
                     .font(.system(size: 12))
-                    .foregroundStyle(isHovered ? Color.white : Color(nsColor: .labelColor))
+                    .foregroundStyle(Color.primary)
                 Spacer()
                 if let shortcut {
-                    HStack(spacing: 1) {
-                        ForEach(Array(shortcut.unicodeScalars), id: \.self) { scalar in
-                            Text(String(scalar))
-                                .font(.system(size: 10))
-                        }
-                    }
-                    .foregroundStyle(isHovered ? Color.white.opacity(0.85) : Color(nsColor: .secondaryLabelColor))
-                    .opacity(0.7)
+                    KeyCapBadge(shortcut, isHighlighted: isHovered)
                 }
             }
             .frame(minHeight: ClipboardPopupUI.itemHeight)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 8)
             .background(
                 RoundedRectangle(cornerRadius: ClipboardPopupUI.cornerRadius, style: .continuous)
-                    .fill(isHovered ? Color.accentColor.opacity(0.8) : Color.white.opacity(0.001))
+                    .fill(isHovered ? SKeyTheme.accent.opacity(0.14) : Color.white.opacity(0.001))
             )
             .contentShape(Rectangle())
         }

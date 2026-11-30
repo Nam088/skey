@@ -78,6 +78,11 @@ public final class KeyboardCleanerController: ObservableObject {
         updateWindowsForMode()
     }
 
+    public func dragHUD() {
+        guard let panel = hudWindow, let event = NSApp.currentEvent else { return }
+        panel.performDrag(with: event)
+    }
+
     private func updateWindowsForMode() {
         // Clear previous backdrop windows
         for window in backdropWindows {
@@ -170,6 +175,15 @@ public final class KeyboardCleanerController: ObservableObject {
                 guard let refcon = refcon else { return nil }
                 let controller = Unmanaged<KeyboardCleanerController>.fromOpaque(refcon).takeUnretainedValue()
 
+                if type == .tapDisabledByTimeout {
+                    MainActor.assumeIsolated {
+                        if let tap = controller.eventTapPort {
+                            CGEvent.tapEnable(tap: tap, enable: true)
+                        }
+                    }
+                    return Unmanaged.passUnretained(event)
+                }
+
                 let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
 
                 DispatchQueue.main.async {
@@ -255,6 +269,7 @@ public final class KeyboardCleanerController: ObservableObject {
 
         if let tap = eventTapPort {
             CGEvent.tapEnable(tap: tap, enable: false)
+            CFMachPortInvalidate(tap)
             if let source = runLoopSource {
                 CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
             }

@@ -44,7 +44,7 @@ public struct TranslationHUDView: View {
             // Header Bar with Language Switcher & Swap
             headerBar
 
-            Divider()
+            Divider().opacity(0.75)
 
             // Main Content Area (Spacious & Scrollable)
             VStack(spacing: 12) {
@@ -53,19 +53,18 @@ public struct TranslationHUDView: View {
 
                 // Output Result Section (Scrollable)
                 if isTranslating {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         ProgressView()
-                            .scaleEffect(0.85)
+                            .controlSize(.small)
                         Text(L10n("hud.translator.translating"))
-                            .font(.system(size: 12.5, weight: .medium))
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundColor(.secondary)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 90)
-                    .background(Color(NSColor.controlBackgroundColor).opacity(0.4))
-                    .cornerRadius(8)
+                    .frame(maxWidth: .infinity, minHeight: 88)
+                    .skeyCard()
                 } else if let error = errorMessage {
                     HStack(spacing: 8) {
-                        Image(systemName: "exclamationmark.triangle.fill")
+                        Image(skeyIcon: "exclamationmark.triangle.fill")
                             .foregroundColor(.orange)
                         Text(error)
                             .font(.system(size: 12))
@@ -73,26 +72,21 @@ public struct TranslationHUDView: View {
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.orange.opacity(0.1))
-                    .cornerRadius(8)
+                    .skeyCard()
                 } else if !translatedText.isEmpty {
                     translatedOutputSection
                 }
             }
-            .padding(14)
+            .padding(16)
 
-            Divider()
+            Divider().opacity(0.75)
 
             // Bottom Action Bar
             bottomActionBar
         }
         .frame(width: 560)
-        .background(Color(NSColor.windowBackgroundColor))
-        .cornerRadius(12)
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(Color(NSColor.separatorColor).opacity(0.35), lineWidth: 1)
-        )
+        .skeyGlassSurface(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .tint(SKeyTheme.accent)
         .onAppear {
             self.isInputFocused = true
             if let initial = initialText, !initial.isEmpty {
@@ -105,61 +99,50 @@ public struct TranslationHUDView: View {
     // MARK: - Header Bar
 
     private var headerBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             // Close Button (macOS convention: controls on the left)
             Button {
                 onClose()
             } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 14))
-                    .foregroundColor(.secondary.opacity(0.8))
+                Image(skeyIcon: "xmark.circle.fill", size: 17)
+                    .foregroundColor(.secondary)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SKeyButtonStyle(.secondary, isSquare: true))
 
             // App Branding Icon & Title
-            Image(systemName: "globe.asia.australia.fill")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(.blue)
+            SKeyIconBadge("globe", color: SKeyTheme.accent)
 
             Text(L10n("hud.translator.title"))
                 .font(.system(size: 13, weight: .semibold))
 
             Spacer()
 
-            // Language Selector Bar
-            HStack(spacing: 6) {
-                // Source Language Picker
-                Picker("", selection: $sourceLang) {
-                    Text(L10n("hud.translator.auto")).tag("auto")
-                    ForEach(supportedLanguages, id: \.0) { code, name in
-                        Text(name).tag(code)
-                    }
-                }
-                .pickerStyle(.menu)
-                .frame(width: 105)
+            // Language Selector Bar (Liquid Glass Dropdowns)
+            HStack(spacing: 8) {
+                // Source Language Dropdown
+                SKeyDropdown(
+                    selection: $sourceLang,
+                    options: [SKeyDropdownOption("auto", title: L10n("hud.translator.auto"))]
+                        + supportedLanguages.map { SKeyDropdownOption($0.0, title: $0.1) },
+                    width: 116
+                )
 
                 // Swap Languages Button
                 Button {
                     swapLanguages()
                 } label: {
-                    Image(systemName: "arrow.left.arrow.right")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.secondary)
-                        .padding(5)
-                        .background(Color(NSColor.quaternaryLabelColor).opacity(0.3))
-                        .clipShape(Circle())
+                    Image(skeyIcon: "arrow.left.arrow.right", size: 16)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SKeyButtonStyle(.secondary, isSquare: true))
                 .help(L10n("hud.translator.swapLangs"))
+                .accessibilityLabel(L10n("hud.translator.swapLangs"))
 
-                // Target Language Picker
-                Picker("", selection: $targetLang) {
-                    ForEach(supportedLanguages, id: \.0) { code, name in
-                        Text(name).tag(code)
-                    }
-                }
-                .pickerStyle(.menu)
-                .frame(width: 115)
+                // Target Language Dropdown
+                SKeyDropdown(
+                    selection: $targetLang,
+                    options: supportedLanguages.map { SKeyDropdownOption($0.0, title: $0.1) },
+                    width: 116
+                )
                 .onChange(of: targetLang) { _, _ in
                     if !sourceText.isEmpty {
                         performTranslation()
@@ -167,41 +150,27 @@ public struct TranslationHUDView: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 
     // MARK: - Source Input Section (Scrollable & Clean)
 
     private var sourceInputSection: some View {
         VStack(spacing: 4) {
-            // Text Area Container with vertical scroll
-            ScrollView(.vertical) {
-                TextField(L10n("hud.translator.placeholder"), text: $sourceText, axis: .vertical)
-                    .font(.system(size: 13.5))
-                    .lineSpacing(3)
-                    .textFieldStyle(.plain)
-                    .focused($isInputFocused)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-            }
-            .frame(minHeight: 75, maxHeight: 130)
-            .padding(10)
-            .background(Color(NSColor.textBackgroundColor).opacity(0.6))
-            .cornerRadius(8)
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(
-                        isInputFocused ? Color.accentColor.opacity(0.6) : Color(NSColor.separatorColor).opacity(0.3),
-                        lineWidth: isInputFocused ? 1.2 : 0.8
-                    )
+            SKeyMultilineTextField(
+                L10n("hud.translator.placeholder"),
+                text: $sourceText,
+                focus: $isInputFocused
             )
 
             // Mini utility bar below input
-            HStack(spacing: 8) {
+            HStack(spacing: 12) {
                 // Character counter
                 if !sourceText.isEmpty {
                     Text("\(sourceText.count) \(L10n("hud.translator.chars"))")
-                        .font(.system(size: 10))
+                        .font(.system(size: 11))
+                        .monospacedDigit()
                         .foregroundColor(.secondary)
                 }
 
@@ -214,11 +183,12 @@ public struct TranslationHUDView: View {
                         performTranslation()
                     }
                 } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: "doc.on.clipboard")
+                    HStack(spacing: 4) {
+                        Image(skeyIcon: "doc.on.clipboard", size: 16)
+                            .foregroundStyle(.primary.opacity(0.75))
                         Text(L10n("hud.translator.paste"))
                     }
-                    .font(.system(size: 10.5))
+                    .font(.system(size: 11))
                     .foregroundColor(.secondary)
                 }
                 .buttonStyle(.plain)
@@ -230,39 +200,36 @@ public struct TranslationHUDView: View {
                         translatedText = ""
                         errorMessage = nil
                     } label: {
-                        HStack(spacing: 3) {
-                            Image(systemName: "trash")
+                        HStack(spacing: 4) {
+                            Image(skeyIcon: "trash", size: 16)
+                                .foregroundStyle(.red.opacity(0.85))
                             Text(L10n("hud.translator.clear"))
                         }
-                        .font(.system(size: 10.5))
+                        .font(.system(size: 11))
                         .foregroundColor(.secondary)
                     }
                     .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 4)
-            .padding(.top, 2)
+            .padding(.top, 4)
         }
     }
 
     // MARK: - Translated Output Section (Scrollable & Clear Typography)
 
     private var translatedOutputSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            // Header with Engine Badge & Copy Action
+        VStack(alignment: .leading, spacing: 8) {
+            // Header with Engine Metadata & Copy Action
             HStack {
                 if let engine = engineUsed {
-                    HStack(spacing: 5) {
-                        Image(systemName: engine.icon)
-                            .font(.system(size: 10, weight: .semibold))
-                        Text("\(engine.displayName) • \(String(format: "%.0f", latencyMs))ms")
-                            .font(.system(size: 10.5, weight: .medium))
+                    HStack(spacing: 8) {
+                        Image(skeyIcon: engine.icon, size: 16)
+                        Text("\(engine.displayName) · \(String(format: "%.0f", latencyMs)) ms")
+                            .font(.system(size: 11, weight: .medium))
+                            .monospacedDigit()
                     }
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(engine.badgeColor.opacity(0.12))
-                    .foregroundColor(engine.badgeColor)
-                    .cornerRadius(4)
+                    .foregroundColor(.secondary)
                 }
 
                 Spacer()
@@ -276,32 +243,27 @@ public struct TranslationHUDView: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: copyFeedback ? "checkmark" : "doc.on.doc")
+                        Image(skeyIcon: copyFeedback ? "checkmark" : "doc.on.doc", size: 16)
+                            .foregroundStyle(.primary.opacity(0.75))
                         Text(copyFeedback ? L10n("hud.translator.copied") : L10n("hud.translator.copy"))
                     }
                     .font(.system(size: 11, weight: .medium))
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(SKeyButtonStyle(.secondary))
             }
 
             // Scrollable Output Box
             ScrollView(.vertical) {
                 Text(translatedText)
-                    .font(.system(size: 13.5, weight: .regular))
+                    .font(.system(size: 13, weight: .regular))
                     .lineSpacing(4)
                     .foregroundColor(.primary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            .frame(minHeight: 85, maxHeight: 150)
-            .padding(10)
-            .background(Color(NSColor.controlBackgroundColor).opacity(0.7))
-            .cornerRadius(8)
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color(NSColor.separatorColor).opacity(0.3), lineWidth: 0.8)
-            )
+            .frame(minHeight: 84, maxHeight: 152)
+            .padding(12)
+            .skeyCard()
         }
     }
 
@@ -318,17 +280,16 @@ public struct TranslationHUDView: View {
             Button {
                 performTranslation()
             } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "arrow.triangle.2.circlepath")
+                HStack(spacing: 4) {
+                    Image(skeyIcon: "arrow.triangle.2.circlepath")
                     Text(L10n("hud.translator.translateNow"))
                 }
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
+            .buttonStyle(SKeyButtonStyle(.primary))
             .disabled(sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isTranslating)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
         .padding(.vertical, 8)
     }
 

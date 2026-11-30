@@ -42,7 +42,7 @@ public final class StatusBarManager: NSObject {
         updateStatusIcon(isVietnamese: AppSettings.shared.keyboard.isVietnamese)
     }
 
-    // MARK: - Modern & Compact Menu Builder with SF Symbols Icons
+    // MARK: - Modern & Compact Menu Builder
 
     public func rebuildMenu() {
         menu = NSMenu()
@@ -63,10 +63,7 @@ public final class StatusBarManager: NSObject {
             action: #selector(openSnippetsSettings),
             keyEquivalent: ""
         )
-        if let image = NSImage(systemSymbolName: "pencil.and.outline", accessibilityDescription: nil) {
-            image.size = NSSize(width: 16, height: 16)
-            snippetsItem.image = image
-        }
+        snippetsItem.image = SKeyIcon.image("pencil.and.outline")
         snippetsItem.target = self
         menu.addItem(snippetsItem)
 
@@ -78,10 +75,7 @@ public final class StatusBarManager: NSObject {
             action: #selector(openSettings),
             keyEquivalent: ","
         )
-        if let image = NSImage(systemSymbolName: "gearshape.fill", accessibilityDescription: nil) {
-            image.size = NSSize(width: 16, height: 16)
-            settingsItem.image = image
-        }
+        settingsItem.image = SKeyIcon.image("gearshape.fill")
         settingsItem.target = self
         menu.addItem(settingsItem)
 
@@ -93,20 +87,14 @@ public final class StatusBarManager: NSObject {
                 action: #selector(selectLanguage(_:)),
                 keyEquivalent: ""
             )
-            if let image = NSImage(systemSymbolName: lang == .vietnamese ? "flag.circle.fill" : "globe.asia.australia.fill", accessibilityDescription: nil) {
-                image.size = NSSize(width: 16, height: 16)
-                langItem.image = image
-            }
+            langItem.image = SKeyIcon.image(lang == .vietnamese ? "flag.circle.fill" : "globe.asia.australia.fill")
             langItem.target = self
             langItem.representedObject = lang
             langItem.state = (LocalizationService.shared.currentLanguage == lang) ? NSControl.StateValue.on : NSControl.StateValue.off
             langMenu.addItem(langItem)
         }
         let langSubmenuItem = NSMenuItem(title: L10n(.languageMenu), action: nil, keyEquivalent: "")
-        if let image = NSImage(systemSymbolName: "globe", accessibilityDescription: nil) {
-            image.size = NSSize(width: 16, height: 16)
-            langSubmenuItem.image = image
-        }
+        langSubmenuItem.image = SKeyIcon.image("globe")
         langSubmenuItem.submenu = langMenu
         menu.addItem(langSubmenuItem)
 
@@ -120,10 +108,7 @@ public final class StatusBarManager: NSObject {
             action: #selector(openInputMonitoringSettings),
             keyEquivalent: ""
         )
-        if let image = NSImage(systemSymbolName: "keyboard.fill", accessibilityDescription: nil) {
-            image.size = NSSize(width: 16, height: 16)
-            openInputMonItem.image = image
-        }
+        openInputMonItem.image = SKeyIcon.image("keyboard.fill")
         openInputMonItem.target = self
         toolsSubmenu.addItem(openInputMonItem)
 
@@ -132,10 +117,7 @@ public final class StatusBarManager: NSObject {
             action: #selector(openAccessibilitySettings),
             keyEquivalent: ""
         )
-        if let image = NSImage(systemSymbolName: "accessibility.fill", accessibilityDescription: nil) {
-            image.size = NSSize(width: 16, height: 16)
-            openAXItem.image = image
-        }
+        openAXItem.image = SKeyIcon.image("accessibility.fill")
         openAXItem.target = self
         toolsSubmenu.addItem(openAXItem)
 
@@ -147,10 +129,7 @@ public final class StatusBarManager: NSObject {
             action: #selector(startKeyboardCleaner),
             keyEquivalent: ""
         )
-        if let image = NSImage(systemSymbolName: "trash.fill", accessibilityDescription: nil) {
-            image.size = NSSize(width: 16, height: 16)
-            cleanerItem.image = image
-        }
+        cleanerItem.image = SKeyIcon.image("trash.fill")
         cleanerItem.target = self
         toolsSubmenu.addItem(cleanerItem)
 
@@ -163,10 +142,7 @@ public final class StatusBarManager: NSObject {
             action: #selector(openLogFile),
             keyEquivalent: ""
         )
-        if let image = NSImage(systemSymbolName: "doc.text.fill", accessibilityDescription: nil) {
-            image.size = NSSize(width: 16, height: 16)
-            openLogItem.image = image
-        }
+        openLogItem.image = SKeyIcon.image("doc.text.fill")
         openLogItem.target = self
         toolsSubmenu.addItem(openLogItem)
 
@@ -175,19 +151,13 @@ public final class StatusBarManager: NSObject {
             action: #selector(clearLogs),
             keyEquivalent: ""
         )
-        if let image = NSImage(systemSymbolName: "eraser.fill", accessibilityDescription: nil) {
-            image.size = NSSize(width: 16, height: 16)
-            clearLogItem.image = image
-        }
+        clearLogItem.image = SKeyIcon.image("eraser.fill")
         clearLogItem.target = self
         toolsSubmenu.addItem(clearLogItem)
         #endif
 
         let toolsItem = NSMenuItem(title: L10n("tools.menu.title"), action: nil, keyEquivalent: "")
-        if let image = NSImage(systemSymbolName: "wrench.and.screwdriver.fill", accessibilityDescription: nil) {
-            image.size = NSSize(width: 16, height: 16)
-            toolsItem.image = image
-        }
+        toolsItem.image = SKeyIcon.image("wrench.and.screwdriver.fill")
         toolsItem.submenu = toolsSubmenu
         menu.addItem(toolsItem)
 
@@ -195,10 +165,7 @@ public final class StatusBarManager: NSObject {
 
         // 4. Group: Quit with icon
         let quitItem = NSMenuItem(title: L10n(.quitApp), action: #selector(quitApp), keyEquivalent: "q")
-        if let image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: nil) {
-            image.size = NSSize(width: 16, height: 16)
-            quitItem.image = image
-        }
+        quitItem.image = SKeyIcon.image("xmark.circle.fill")
         quitItem.target = self
         menu.addItem(quitItem)
     }

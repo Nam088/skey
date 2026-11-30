@@ -4,6 +4,7 @@ import SwiftUI
 // MARK: - KeyboardSettingsTab
 
 public struct KeyboardSettingsTab: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var keyboardSettings = AppSettings.shared.keyboard
     @ObservedObject var macroSettings = AppSettings.shared.macro
     @ObservedObject var shortcutSettings = AppSettings.shared.shortcuts
@@ -23,10 +24,10 @@ public struct KeyboardSettingsTab: View {
     public init() {}
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             SubTabBar(items: subTabs, selectedTab: $navState.keyboardSubTab)
 
-            VStack(spacing: 14) {
+            VStack(spacing: 16) {
                 switch navState.keyboardSubTab {
                 case 0:
                     inputMethodSection
@@ -38,7 +39,6 @@ public struct KeyboardSettingsTab: View {
                     inputMethodSection
                 }
             }
-            .padding(.top, 2)
         }
     }
 
@@ -67,19 +67,22 @@ public struct KeyboardSettingsTab: View {
                     title: L10n("keyboard.option.primaryMethod"),
                     subtitle: L10n("keyboard.option.primaryMethodDesc")
                 ) {
-                    Picker("", selection: Binding(
-                        get: { keyboardSettings.inputMethod },
-                        set: {
-                            keyboardSettings.inputMethod = $0
-                            EventTapManager.shared.engine.setInputMethod($0)
-                        }
-                    )) {
-                        Text("Telex").tag(InputMethodType.telex)
-                        Text("Simple Telex").tag(InputMethodType.simpleTelex)
-                        Text("VNI").tag(InputMethodType.vni)
-                        Text("VIQR").tag(InputMethodType.viqr)
-                    }
-                    .frame(width: 140)
+                    SKeyDropdown(
+                        selection: Binding(
+                            get: { keyboardSettings.inputMethod },
+                            set: {
+                                keyboardSettings.inputMethod = $0
+                                EventTapManager.shared.engine.setInputMethod($0)
+                            }
+                        ),
+                        options: [
+                            SKeyDropdownOption(.telex, title: "Telex"),
+                            SKeyDropdownOption(.simpleTelex, title: "Simple Telex"),
+                            SKeyDropdownOption(.vni, title: "VNI"),
+                            SKeyDropdownOption(.viqr, title: "VIQR")
+                        ],
+                        width: 150
+                    )
                 }
 
                 SettingsRow(
@@ -87,18 +90,21 @@ public struct KeyboardSettingsTab: View {
                     subtitle: L10n("keyboard.option.charsetDesc"),
                     showDivider: false
                 ) {
-                    Picker("", selection: Binding(
-                        get: { keyboardSettings.charset },
-                        set: {
-                            keyboardSettings.charset = $0
-                            EventTapManager.shared.engine.setCharset(KeyboardFeature.charsetCode(for: $0))
-                        }
-                    )) {
-                        Text(L10n("keyboard.charset.unicode")).tag("Unicode")
-                        Text(L10n("keyboard.charset.tcvn3")).tag("TCVN3")
-                        Text(L10n("keyboard.charset.vni")).tag("VNI Windows")
-                    }
-                    .frame(width: 160)
+                    SKeyDropdown(
+                        selection: Binding(
+                            get: { keyboardSettings.charset },
+                            set: {
+                                keyboardSettings.charset = $0
+                                EventTapManager.shared.engine.setCharset(KeyboardFeature.charsetCode(for: $0))
+                            }
+                        ),
+                        options: [
+                            SKeyDropdownOption("Unicode", title: L10n("keyboard.charset.unicode")),
+                            SKeyDropdownOption("TCVN3", title: L10n("keyboard.charset.tcvn3")),
+                            SKeyDropdownOption("VNI Windows", title: L10n("keyboard.charset.vni"))
+                        ],
+                        width: 160
+                    )
                 }
             }
 
@@ -309,25 +315,25 @@ public struct KeyboardSettingsTab: View {
                             ? L10n("keyboard.excluded.noApps")
                             : "\(keyboardSettings.excludedApps.count) \(L10n("keyboard.excluded.appsCount"))"
                     )
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
+                    .monospacedDigit()
                     .foregroundColor(.secondary)
 
                     Spacer()
 
                     if !keyboardSettings.excludedApps.isEmpty {
                         Button(role: .destructive) {
-                            withAnimation {
+                            withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion)) {
                                 keyboardSettings.clearExcludedApps()
                             }
                         } label: {
                             HStack(spacing: 4) {
-                                Image(systemName: "trash")
+                                Image(skeyIcon: "trash", size: 16)
                                 Text(L10n("keyboard.excluded.clearAll"))
                             }
                             .font(.system(size: 11))
                         }
-                        .buttonStyle(.borderless)
-                        .foregroundColor(.red.opacity(0.85))
+                        .buttonStyle(SKeyButtonStyle(.destructive))
                         .padding(.trailing, 4)
                     }
 
@@ -335,13 +341,12 @@ public struct KeyboardSettingsTab: View {
                         isShowingAddSheet = true
                     } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: "plus.circle.fill")
+                            Image(skeyIcon: "plus.circle.fill")
                             Text(L10n("keyboard.excluded.addApp"))
                         }
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.blue)
+                    .buttonStyle(SKeyButtonStyle(.primary))
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
@@ -350,8 +355,7 @@ public struct KeyboardSettingsTab: View {
                 if keyboardSettings.excludedApps.isEmpty {
                     // Empty State
                     VStack(spacing: 8) {
-                        Image(systemName: "xmark.app")
-                            .font(.system(size: 28))
+                        Image(skeyIcon: "xmark.app", size: 22)
                             .foregroundColor(.secondary.opacity(0.5))
                             .padding(.top, 4)
 
@@ -368,20 +372,20 @@ public struct KeyboardSettingsTab: View {
                         Button {
                             isShowingAddSheet = true
                         } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "plus")
+                            HStack(spacing: 4) {
+                                Image(skeyIcon: "plus")
                                 Text(L10n("keyboard.excluded.addFirst"))
                             }
-                            .font(.system(size: 11.5, weight: .medium))
+                            .font(.system(size: 12, weight: .medium))
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(SKeyButtonStyle(.secondary))
                         .padding(.top, 4)
                         .padding(.bottom, 16)
                     }
                     .frame(maxWidth: .infinity)
                 } else {
                     // Apps List
-                    Divider()
+                    Divider().opacity(0.75)
                         .padding(.horizontal, 16)
 
                     VStack(spacing: 0) {
@@ -393,13 +397,13 @@ public struct KeyboardSettingsTab: View {
                                     .frame(width: 28, height: 28)
                                     .cornerRadius(5)
 
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: 4) {
                                     Text(app.name)
-                                        .font(.system(size: 12.5, weight: .semibold))
+                                        .font(.system(size: 13, weight: .semibold))
                                         .foregroundColor(.primary)
 
                                     Text(app.bundleID)
-                                        .font(.system(size: 10.5, design: .monospaced))
+                                        .font(.system(size: 11, design: .monospaced))
                                         .foregroundColor(.secondary)
                                 }
 
@@ -415,13 +419,12 @@ public struct KeyboardSettingsTab: View {
                                 .controlSize(.small)
 
                                 Button {
-                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                    withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion)) {
                                         keyboardSettings.removeExcludedApp(bundleID: app.bundleID)
                                     }
                                 } label: {
-                                    Image(systemName: "trash")
-                                        .font(.system(size: 12))
-                                        .foregroundColor(.secondary.opacity(0.7))
+                                    Image(skeyIcon: "trash", size: 16)
+                                        .foregroundColor(.red.opacity(0.85))
                                 }
                                 .buttonStyle(.plain)
                                 .help(L10n("keyboard.excluded.deleteTooltip"))
@@ -430,7 +433,7 @@ public struct KeyboardSettingsTab: View {
                             .padding(.horizontal, 16)
 
                             if index < keyboardSettings.excludedApps.count - 1 {
-                                Divider()
+                                Divider().opacity(0.75)
                                     .padding(.leading, 56)
                                     .padding(.trailing, 16)
                             }
@@ -454,7 +457,7 @@ public struct KeyboardSettingsTab: View {
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
             return NSWorkspace.shared.icon(forFile: url.path)
         }
-        return NSWorkspace.shared.icon(for: .application)
+        return SKeyIcon.image("app.dashed")
     }
 }
 
@@ -497,19 +500,18 @@ public struct AddExcludedAppSheet: View {
             // Sheet Header
             HStack {
                 Text(L10n("keyboard.excluded.sheetTitle"))
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 16, weight: .bold))
                 Spacer()
                 Button {
                     isPresented = false
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 16))
+                    Image(skeyIcon: "xmark.circle.fill", size: 18)
                         .foregroundColor(.secondary)
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.top, 14)
-            .padding(.horizontal, 18)
+            .padding(.top, 16)
+            .padding(.horizontal, 20)
 
             // Picker Segmented
             Picker("", selection: $selectedTab) {
@@ -518,7 +520,7 @@ public struct AddExcludedAppSheet: View {
                 Text(L10n("keyboard.excluded.tabCustom")).tag(2)
             }
             .pickerStyle(.segmented)
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 20)
 
             // Tab Content
             Group {
@@ -535,7 +537,7 @@ public struct AddExcludedAppSheet: View {
             }
             .frame(height: 250)
 
-            Divider()
+            Divider().opacity(0.75)
 
             // Footer
             HStack {
@@ -543,12 +545,13 @@ public struct AddExcludedAppSheet: View {
                 Button(L10n("common.cancel")) {
                     isPresented = false
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(SKeyButtonStyle(.secondary))
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 20)
             .padding(.bottom, 12)
         }
         .frame(width: 460)
+        .skeyCard()
         .onAppear {
             loadRunningApps()
         }
@@ -556,46 +559,36 @@ public struct AddExcludedAppSheet: View {
 
     private var runningAppsView: some View {
         VStack(spacing: 8) {
-            HStack {
-                Image(systemName: "magnifyingglass")
-                    .foregroundColor(.secondary)
-                TextField(L10n("keyboard.excluded.searchRunningPlaceholder"), text: $searchQuery)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 12))
-            }
-            .padding(7)
-            .background(Color(NSColor.controlBackgroundColor))
-            .cornerRadius(6)
-            .padding(.horizontal, 18)
+            SKeySearchField(L10n("keyboard.excluded.searchRunningPlaceholder"), text: $searchQuery)
+                .padding(.horizontal, 16)
 
             ScrollView {
-                LazyVStack(spacing: 2) {
+                LazyVStack(spacing: 4) {
                     ForEach(filteredRunningApps) { app in
                         Button {
                             onAdd(app.bundleID, app.name)
                             isPresented = false
                         } label: {
-                            HStack(spacing: 10) {
+                            HStack(spacing: 12) {
                                 Image(nsImage: app.icon)
                                     .resizable()
                                     .frame(width: 22, height: 22)
 
-                                VStack(alignment: .leading, spacing: 1) {
+                                VStack(alignment: .leading, spacing: 4) {
                                     Text(app.name)
                                         .font(.system(size: 12, weight: .medium))
                                         .foregroundColor(.primary)
                                     Text(app.bundleID)
-                                        .font(.system(size: 10, design: .monospaced))
+                                        .font(.system(size: 11, design: .monospaced))
                                         .foregroundColor(.secondary)
                                 }
 
                                 Spacer()
 
-                                Image(systemName: "plus.circle")
-                                    .font(.system(size: 13, weight: .semibold))
+                                Image(skeyIcon: "plus.circle", size: 17)
                                     .foregroundColor(.blue)
                             }
-                            .padding(.vertical, 5)
+                            .padding(.vertical, 4)
                             .padding(.horizontal, 8)
                             .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
                             .cornerRadius(6)
@@ -603,34 +596,33 @@ public struct AddExcludedAppSheet: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 20)
             }
         }
     }
 
     private var browseFileView: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             Spacer()
-            Image(systemName: "folder.badge.gearshape")
-                .font(.system(size: 40))
+            Image(skeyIcon: "folder.badge.gearshape", size: 22)
                 .foregroundColor(.blue)
 
             Text(L10n("keyboard.excluded.browseDesc"))
                 .font(.system(size: 12))
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 30)
+                .padding(.horizontal, 32)
 
             Button {
                 browseAppFile()
             } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.up.forward.app.fill")
+                HStack(spacing: 8) {
+                    Image(skeyIcon: "arrow.up.forward.app.fill")
                     Text(L10n("keyboard.excluded.browseBtn"))
                 }
                 .font(.system(size: 12, weight: .medium))
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(SKeyButtonStyle(.primary))
             .tint(.blue)
 
             Spacer()
@@ -641,20 +633,16 @@ public struct AddExcludedAppSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n("keyboard.excluded.customNameLabel"))
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundColor(.secondary)
-                TextField("e.g. League of Legends", text: $customName)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 12))
+                SKeyTextField("e.g. League of Legends", text: $customName)
             }
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n("keyboard.excluded.customBundleIDLabel"))
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundColor(.secondary)
-                TextField("e.g. com.riotgames.LeagueofLegends", text: $customBundleID)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 12, design: .monospaced))
+                SKeyTextField("e.g. com.riotgames.LeagueofLegends", text: $customBundleID, isMonospaced: true)
             }
 
             HStack {
@@ -666,13 +654,13 @@ public struct AddExcludedAppSheet: View {
                     onAdd(bid, name.isEmpty ? bid : name)
                     isPresented = false
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(SKeyButtonStyle(.primary))
                 .disabled(customBundleID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .padding(.top, 8)
         }
         .padding(.horizontal, 24)
-        .padding(.top, 14)
+        .padding(.top, 16)
     }
 
     private func loadRunningApps() {
@@ -685,7 +673,7 @@ public struct AddExcludedAppSheet: View {
             .compactMap { app in
                 guard let bid = app.bundleIdentifier else { return nil }
                 let name = app.localizedName ?? bid
-                let icon = app.icon ?? NSWorkspace.shared.icon(for: .application)
+                let icon = app.icon ?? SKeyIcon.image("app.dashed")
                 return RunningAppInfo(name: name, bundleID: bid, icon: icon)
             }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }

@@ -22,10 +22,10 @@ public struct GeneralSettingsTab: View {
     public init() {}
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             SubTabBar(items: subTabs, selectedTab: $navState.generalSubTab)
 
-            VStack(spacing: 14) {
+            VStack(spacing: 16) {
                 switch navState.generalSubTab {
                 case 0:
                     basicSection
@@ -41,7 +41,6 @@ public struct GeneralSettingsTab: View {
                     EmptyView()
                 }
             }
-            .padding(.top, 2)
         }
         .alert(isPresented: $showAlert) {
             Alert(
@@ -69,15 +68,16 @@ public struct GeneralSettingsTab: View {
                     title: L10n("general.option.appLanguage"),
                     subtitle: L10n("general.option.appLanguageDesc")
                 ) {
-                    Picker("", selection: Binding(
-                        get: { LocalizationService.shared.currentLanguage },
-                        set: { LocalizationService.shared.currentLanguage = $0 }
-                    )) {
-                        ForEach(AppLanguage.allCases) { lang in
-                            Text(lang.displayName).tag(lang)
-                        }
-                    }
-                    .frame(width: 150)
+                    SKeyDropdown(
+                        selection: Binding(
+                            get: { LocalizationService.shared.currentLanguage },
+                            set: { LocalizationService.shared.currentLanguage = $0 }
+                        ),
+                        options: AppLanguage.allCases.map {
+                            SKeyDropdownOption($0, title: $0.displayName)
+                        },
+                        width: 160
+                    )
                 }
 
                 SettingsRow(
@@ -133,7 +133,7 @@ public struct GeneralSettingsTab: View {
                             PermissionsService.shared.refreshPermissions()
                         }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SKeyButtonStyle(.secondary))
                 }
             }
 
@@ -151,7 +151,7 @@ public struct GeneralSettingsTab: View {
                             PermissionsService.shared.refreshPermissions()
                         }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SKeyButtonStyle(.secondary))
                 }
             }
         }
@@ -166,11 +166,11 @@ public struct GeneralSettingsTab: View {
     @ViewBuilder
     private func permissionBadge(granted: Bool) -> some View {
         if granted {
-            Image(systemName: "checkmark.circle.fill")
+            Image(skeyIcon: "checkmark.circle.fill")
                 .foregroundColor(.green)
                 .font(.system(size: 16))
         } else {
-            Image(systemName: "xmark.circle.fill")
+            Image(skeyIcon: "xmark.circle.fill")
                 .foregroundColor(.red)
                 .font(.system(size: 16))
         }
@@ -194,7 +194,7 @@ public struct GeneralSettingsTab: View {
                             }
                         }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SKeyButtonStyle(.secondary))
                 }
 
                 SettingsRow(
@@ -208,7 +208,7 @@ public struct GeneralSettingsTab: View {
                             showAlert = true
                         }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SKeyButtonStyle(.secondary))
                 }
             }
 
@@ -234,7 +234,7 @@ public struct GeneralSettingsTab: View {
                         }
                         NSWorkspace.shared.open(URL(fileURLWithPath: path))
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SKeyButtonStyle(.secondary))
                     .disabled(!generalSettings.isDebugMode)
                 }
 
@@ -247,7 +247,7 @@ public struct GeneralSettingsTab: View {
                         LogStore.shared.clear()
                         try? FileManager.default.removeItem(atPath: SKeyLogger.shared.logFilePath)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SKeyButtonStyle(.secondary))
                 }
                 #else
                 SettingsRow(
@@ -255,18 +255,17 @@ public struct GeneralSettingsTab: View {
                     subtitle: L10n("general.option.debugModeDisabledRelease"),
                     showDivider: false
                 ) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "lock.shield.fill")
-                            .font(.system(size: 13))
-                            .foregroundColor(.green)
+                    HStack(spacing: 8) {
+                        Image(skeyIcon: "lock.shield", size: 16)
+                            .foregroundColor(.secondary)
                         Text(L10n("general.status.releaseProtected"))
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundColor(.secondary)
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color.green.opacity(0.12))
-                    .clipShape(Capsule())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.primary.opacity(0.05))
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 #endif
             }
@@ -274,13 +273,13 @@ public struct GeneralSettingsTab: View {
             // Factory Reset
             Button(role: .destructive) {
                 AppSettings.shared.resetAll()
+                EventTapManager.shared.setLanguage(vietnamese: AppSettings.shared.keyboard.isVietnamese)
+                EventTapManager.shared.engine.setupDefaultOptions()
+                MacroEngine.shared.reloadMacros()
             } label: {
                 Text(L10n("general.action.resetDefaults"))
-                    .foregroundColor(.red)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(SKeyButtonStyle(.destructive, fullWidth: true))
         }
     }
 }

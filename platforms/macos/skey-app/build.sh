@@ -99,11 +99,20 @@ swiftc "${SWIFT_OPT_FLAGS[@]}" \
     -framework Carbon \
     -framework SwiftUI \
     -framework CryptoKit \
+    -framework Vision \
+    -framework NaturalLanguage \
+    -framework ImageIO \
+    -Xlinker -weak_framework -Xlinker Translation \
     -lsqlite3 \
     -o "$APP_BUNDLE/Contents/MacOS/SKey"
 
-echo "==> 4. Code signing SKey.app with trusted certificate SKeyDev..."
-codesign --force --deep --sign "SKeyDev" "$APP_BUNDLE"
+if security find-identity -v -p codesigning 2>/dev/null | grep -q '"SKeyDev"'; then
+    echo "==> 4. Code signing SKey.app with trusted certificate SKeyDev..."
+    codesign --force --deep --sign "SKeyDev" "$APP_BUNDLE"
+else
+    echo "==> 4. Code signing identity 'SKeyDev' not found; falling back to ad-hoc signing ('-')..."
+    codesign --force --deep --sign - "$APP_BUNDLE"
+fi
 
 echo "==> 5. Installing to /Applications/SKey.app..."
 rm -rf "$SYSTEM_APPLICATIONS"

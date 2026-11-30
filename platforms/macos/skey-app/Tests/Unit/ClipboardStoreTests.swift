@@ -35,4 +35,92 @@ final class ClipboardStoreTests: XCTestCase {
         XCTAssertFalse(ClipboardStore.isSensitiveOTP(nil))
         XCTAssertFalse(ClipboardStore.isSensitiveOTP(""))
     }
+
+    private func makeIsolatedStore() -> ClipboardStore {
+        ClipboardStore(
+            policy: ClipboardRetentionPolicy(
+                exclusionRules: [],
+                ignoredTextPatterns: [],
+                historyLimit: 100
+            ),
+            repository: InMemoryClipboardRepository(),
+            sortOrderProvider: { .lastCopied },
+            pinPlacementProvider: { .top },
+            pinnedOrderProvider: { [] },
+            searchModeProvider: { "exact" },
+            onClearSystemPasteboard: {}
+        )
+    }
+
+    func testIgnoreNextCopySkipsExactlyOneCapture() async throws {
+        let store = makeIsolatedStore()
+        await store.ignoreNextCopy()
+
+        try await store.capture(CapturedClipboardContent(
+            contentType: .plainText,
+            contentHash: "hash-first",
+            textContent: "first",
+            payloadSizeBytes: 5
+        ))
+        let afterFirst = try await store.fetchHistory(matching: "")
+        XCTAssertTrue(afterFirst.isEmpty, "ignoreNextCopy must skip the first captured item")
+
+        try await store.capture(CapturedClipboardContent(
+            contentType: .plainText,
+            contentHash: "hash-second",
+            textContent: "second",
+            payloadSizeBytes: 6
+        ))
+        let afterSecond = try await store.fetchHistory(matching: "")
+        XCTAssertEqual(afterSecond.map(\.textContent), ["second"])
+    }
+
+    func testUpdateTextContentUpdatesTextPreviewAndNormalizedSearchText() async throws {
+        let store = makeIsolatedStore()
+        try await store.capture(CapturedClipboardContent(
+            contentType: .plainText,
+            contentHash: "hash-orig",
+            textContent: "Original text",
+            payloadSizeBytes: 13
+        ))
+
+        let initial = try await store.fetchHistory(matching: "")
+        let targetID = try XCTUnwrap(initial.first?.id)
+
+        try await store.updateTextContent(itemID: targetID, newText: "Hợp đồng mới")
+
+        let updated = try await store.fetchHistory(matching: "")
+        XCTAssertEqual(updated.count, 1)
+        XCTAssertEqual(updated.first?.textContent, "Hợp đồng mới")
+        XCTAssertEqual(updated.first?.previewText, "Hợp đồng mới")
+        XCTAssertTrue(updated.first?.normalizedSearchText.contains("hop dong moi") == true)
+    }
+
+    func testApplyPinOrderRespectsCustomPinnedOrder() {
+        let a = UUID(), b = UUID(), c = UUID(), unpinned = UUID()
+        let input = [
+            item(a, pinned: true, captured: 4),
+            item(b, pinned: true, captured: 3),
+            item(c, pinned: true, captured: 2),
+            item(unpinned, pinned: false, captured: 1)
+        ]
+
+        let customOrder = [c.uuidString, a.uuidString, b.uuidString]
+        let topResult = ClipboardStore.applyPinOrder(input, pinTo: .top, pinnedOrder: customOrder)
+        XCTAssertEqual(topResult.map(\.id), [c, a, b, unpinned])
+
+        let bottomResult = ClipboardStore.applyPinOrder(input, pinTo: .bottom, pinnedOrder: customOrder)
+        XCTAssertEqual(bottomResult.map(\.id), [unpinned, c, a, b])
+    }
+
+    func testFormatInvisibleCharacters() {
+        XCTAssertEqual(
+            ClipboardStore.formatInvisibleCharacters("  a b\tc\nd  "),
+            "··a b⇥c⏎d··"
+        )
+        XCTAssertEqual(
+            ClipboardStore.formatInvisibleCharacters("line1\r\nline2"),
+            "line1⏎line2"
+        )
+    }
 }

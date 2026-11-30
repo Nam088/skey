@@ -53,6 +53,11 @@ public final class ClipboardSettings: NSObject, SettingsModule {
         public static let highlightMatch            = "SKey_ClipboardHighlightMatch"
         public static let popupPosition             = "SKey_ClipboardPopupPosition"
         public static let autoExpireOTP             = "SKey_ClipboardAutoExpireOTP"
+        public static let excludedAppBundleIDs      = "SKey_ClipboardExcludedApps"
+        public static let ignoredTextPatterns       = "SKey_ClipboardIgnoredRegexes"
+        public static let cycleModeEnabled          = "SKey_ClipboardCycleMode"
+        public static let showInvisibleCharacters   = "SKey_ClipboardShowInvisibleChars"
+        public static let pinnedItemOrder           = "SKey_ClipboardPinnedOrder"
     }
 
     public init(storage: SettingsStorage = .shared) {
@@ -82,7 +87,9 @@ public final class ClipboardSettings: NSObject, SettingsModule {
             Keys.sortOrder:                  ClipboardSortOrder.lastCopiedAt.rawValue,
             Keys.highlightMatch:             HighlightMatchStyle.color.rawValue,
             Keys.popupPosition:              ClipboardPopupPosition.cursor.rawValue,
-            Keys.autoExpireOTP:              true
+            Keys.autoExpireOTP:              true,
+            Keys.cycleModeEnabled:           false,
+            Keys.showInvisibleCharacters:    false
         ])
     }
 
@@ -94,7 +101,9 @@ public final class ClipboardSettings: NSObject, SettingsModule {
             Keys.showApplicationIcons, Keys.showHexColorSwatch, Keys.showFooter,
             Keys.showTitle, Keys.suppressClearAlert, Keys.openPreviewAutomatically,
             Keys.previewDelayMilliseconds, Keys.imageThumbnailHeight,
-            Keys.pinTo, Keys.sortOrder, Keys.highlightMatch, Keys.popupPosition
+            Keys.pinTo, Keys.sortOrder, Keys.highlightMatch, Keys.popupPosition,
+            Keys.autoExpireOTP, Keys.excludedAppBundleIDs, Keys.ignoredTextPatterns,
+            Keys.cycleModeEnabled, Keys.showInvisibleCharacters, Keys.pinnedItemOrder
         ] {
             storage.removeObject(forKey: key)
         }
@@ -273,5 +282,85 @@ public final class ClipboardSettings: NSObject, SettingsModule {
             objectWillChange.send()
             storage.set(newValue, forKey: Keys.autoExpireOTP)
         }
+    }
+
+    public var cycleModeEnabled: Bool {
+        get { storage.bool(forKey: Keys.cycleModeEnabled, default: false) }
+        set {
+            objectWillChange.send()
+            storage.set(newValue, forKey: Keys.cycleModeEnabled)
+        }
+    }
+
+    public var showInvisibleCharacters: Bool {
+        get { storage.bool(forKey: Keys.showInvisibleCharacters, default: false) }
+        set {
+            objectWillChange.send()
+            storage.set(newValue, forKey: Keys.showInvisibleCharacters)
+        }
+    }
+
+    public var pinnedItemOrder: [String] {
+        get { stringArray(forKey: Keys.pinnedItemOrder) }
+        set { setStringArray(newValue, forKey: Keys.pinnedItemOrder) }
+    }
+
+    // MARK: - Privacy Exclusions & Ignored Patterns
+
+    private func stringArray(forKey key: String) -> [String] {
+        guard let data = storage.data(forKey: key),
+              let list = try? JSONDecoder().decode([String].self, from: data) else {
+            return []
+        }
+        return list
+    }
+
+    private func setStringArray(_ values: [String], forKey key: String) {
+        objectWillChange.send()
+        if let data = try? JSONEncoder().encode(values) {
+            storage.set(data, forKey: key)
+        } else {
+            storage.removeObject(forKey: key)
+        }
+    }
+
+    public var excludedAppBundleIDs: [String] {
+        get { stringArray(forKey: Keys.excludedAppBundleIDs) }
+        set { setStringArray(newValue, forKey: Keys.excludedAppBundleIDs) }
+    }
+
+    public var ignoredTextPatterns: [String] {
+        get { stringArray(forKey: Keys.ignoredTextPatterns) }
+        set { setStringArray(newValue, forKey: Keys.ignoredTextPatterns) }
+    }
+
+    public func addExcludedApp(_ bundleID: String) {
+        let trimmed = bundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        var current = excludedAppBundleIDs
+        guard !current.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) else { return }
+        current.append(trimmed)
+        excludedAppBundleIDs = current
+    }
+
+    public func removeExcludedApp(_ bundleID: String) {
+        var current = excludedAppBundleIDs
+        current.removeAll { $0.caseInsensitiveCompare(bundleID) == .orderedSame }
+        excludedAppBundleIDs = current
+    }
+
+    public func addIgnoredPattern(_ pattern: String) {
+        let trimmed = pattern.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        var current = ignoredTextPatterns
+        guard !current.contains(trimmed) else { return }
+        current.append(trimmed)
+        ignoredTextPatterns = current
+    }
+
+    public func removeIgnoredPattern(_ pattern: String) {
+        var current = ignoredTextPatterns
+        current.removeAll { $0 == pattern }
+        ignoredTextPatterns = current
     }
 }

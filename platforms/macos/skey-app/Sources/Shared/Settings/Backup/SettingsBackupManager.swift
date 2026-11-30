@@ -39,6 +39,7 @@ public struct SKeyBackupData: Codable {
         public var upperCaseFirstChar: Bool
         public var swallowedKeyRestore: Bool
         public var allowConsonantZFWJ: Bool
+        public var smartCoderMode: Bool?
         public var smartAppSwitchEnabled: Bool
         public var isExclusionEnabled: Bool?
         public var excludedApps: [ExcludedApp]?
@@ -71,12 +72,18 @@ public struct SKeyBackupData: Codable {
         public var autoCaps: Bool
         public var inEnglishMode: Bool
         public var items: [MacroItem]
+        public var constants: [MacroConstant]?
+        public var dynamicVariablesEnabled: Bool?
+        public var directConstantsEnabled: Bool?
+        public var constantPrefix: String?
     }
 
     public struct GeneralData: Codable {
         public var launchAtLogin: Bool
         public var appLanguage: String
         public var checkUpdates: Bool
+        public var appTheme: String?
+        public var inlineCalculatorEnabled: Bool?
     }
 }
 
@@ -104,6 +111,7 @@ public final class SettingsBackupManager {
             upperCaseFirstChar: app.keyboard.upperCaseFirstChar,
             swallowedKeyRestore: app.keyboard.swallowedKeyRestore,
             allowConsonantZFWJ: app.keyboard.allowConsonantZFWJ,
+            smartCoderMode: app.keyboard.smartCoderMode,
             smartAppSwitchEnabled: app.keyboard.smartAppSwitchEnabled,
             isExclusionEnabled: app.keyboard.isExclusionEnabled,
             excludedApps: app.keyboard.excludedApps
@@ -135,13 +143,19 @@ public final class SettingsBackupManager {
             isEnabled: app.macro.isEnabled,
             autoCaps: app.macro.autoCaps,
             inEnglishMode: app.macro.inEnglishMode,
-            items: app.macro.items
+            items: app.macro.items,
+            constants: app.macro.constants,
+            dynamicVariablesEnabled: app.macro.dynamicVariablesEnabled,
+            directConstantsEnabled: app.macro.directConstantsEnabled,
+            constantPrefix: app.macro.constantPrefix
         )
 
         let genData = SKeyBackupData.GeneralData(
             launchAtLogin: app.general.launchAtLogin,
             appLanguage: app.general.appLanguage,
-            checkUpdates: app.general.checkUpdates
+            checkUpdates: app.general.checkUpdates,
+            appTheme: app.general.appTheme.rawValue,
+            inlineCalculatorEnabled: app.general.inlineCalculatorEnabled
         )
 
         let shortcutData = SKeyBackupData.ShortcutData(
@@ -240,6 +254,9 @@ public final class SettingsBackupManager {
         app.keyboard.upperCaseFirstChar = backup.keyboard.upperCaseFirstChar
         app.keyboard.swallowedKeyRestore = backup.keyboard.swallowedKeyRestore
         app.keyboard.allowConsonantZFWJ = backup.keyboard.allowConsonantZFWJ
+        if let smartCoderMode = backup.keyboard.smartCoderMode {
+            app.keyboard.smartCoderMode = smartCoderMode
+        }
         app.keyboard.smartAppSwitchEnabled = backup.keyboard.smartAppSwitchEnabled
         if let exclusionEnabled = backup.keyboard.isExclusionEnabled {
             app.keyboard.isExclusionEnabled = exclusionEnabled
@@ -251,6 +268,7 @@ public final class SettingsBackupManager {
         // Sync with low-level engine
         EventTapManager.shared.setLanguage(vietnamese: backup.keyboard.isVietnamese)
         EventTapManager.shared.engine.setInputMethod(app.keyboard.inputMethod)
+        EventTapManager.shared.engine.setCharset(KeyboardFeature.charsetCode(for: backup.keyboard.charset))
         EventTapManager.shared.engine.setSpellCheck(backup.keyboard.spellCheck)
         EventTapManager.shared.engine.setFreeMarking(backup.keyboard.freeMarking)
         EventTapManager.shared.engine.setModernStyle(backup.keyboard.modernStyle)
@@ -287,6 +305,20 @@ public final class SettingsBackupManager {
         app.macro.autoCaps = backup.macro.autoCaps
         app.macro.inEnglishMode = backup.macro.inEnglishMode
         app.macro.items = backup.macro.items
+        app.macro.saveItems()
+        if let constants = backup.macro.constants {
+            app.macro.constants = constants
+            app.macro.saveConstants()
+        }
+        if let dynamicVariablesEnabled = backup.macro.dynamicVariablesEnabled {
+            app.macro.dynamicVariablesEnabled = dynamicVariablesEnabled
+        }
+        if let directConstantsEnabled = backup.macro.directConstantsEnabled {
+            app.macro.directConstantsEnabled = directConstantsEnabled
+        }
+        if let constantPrefix = backup.macro.constantPrefix {
+            app.macro.constantPrefix = constantPrefix
+        }
         MacroEngine.shared.reloadMacros()
 
         // 4. General
@@ -294,6 +326,12 @@ public final class SettingsBackupManager {
         app.general.checkUpdates = backup.general.checkUpdates
         if let lang = AppLanguage(rawValue: backup.general.appLanguage) {
             LocalizationService.shared.currentLanguage = lang
+        }
+        if let themeRaw = backup.general.appTheme, let theme = AppTheme(rawValue: themeRaw) {
+            app.general.appTheme = theme
+        }
+        if let inlineCalculatorEnabled = backup.general.inlineCalculatorEnabled {
+            app.general.inlineCalculatorEnabled = inlineCalculatorEnabled
         }
 
         // 5. Shortcuts

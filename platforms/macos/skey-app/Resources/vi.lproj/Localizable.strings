@@ -72,16 +72,32 @@
 "preview.shortcut.pin" = "Ghim / Bỏ ghim";
 "preview.shortcut.delete" = "Xóa mục này";
 "preview.stats" = "%d từ • %d ký tự";
+"preview.action.openLarge" = "Mở lớn";
+"preview.action.ocrRead" = "Đọc chữ";
+"preview.action.ocrShowImage" = "Xem ảnh";
+"preview.action.ocrReading" = "Đang nhận diện chữ…";
+"preview.action.ocrSelectOnImage" = "Chọn trên ảnh";
+"preview.action.ocrShowText" = "Xem văn bản";
+"preview.action.ocrCopySelection" = "Chép phần chọn";
+"preview.action.ocrSelectHint" = "Bấm một dòng hoặc kéo qua đoạn chữ muốn chọn";
+"preview.action.ocrFailed" = "Không thể đọc chữ trong ảnh này";
+"preview.action.copyOCR" = "Chép chữ (OCR)";
+"preview.action.ocrCopied" = "Đã chép chữ";
+"preview.action.ocrEmpty" = "Không thấy chữ";
 
 /* Permissions & Tools */
 "permissions.menu.title" = "Cấp quyền hệ thống (Bắt buộc)";
 "permissions.action.input_monitoring" = "Cài đặt Theo dõi đầu vào";
 "permissions.action.accessibility" = "Cài đặt Trợ năng";
+"permissions.status.granted" = "Đã cấp quyền";
+"permissions.status.required" = "Cần cấp quyền";
 
 "tools.menu.title" = "Công cụ";
 "tools.action.cleaner" = "Vệ sinh phím";
 "tools.action.open_log" = "Xem nhật ký";
 "tools.action.clear_log" = "Xóa nhật ký";
+"tools.action.refreshEngine" = "Làm mới bộ gõ";
+"status.secureInputActive" = "Chế độ nhập bảo mật đang bật (tạm dừng gõ tiếng Việt)";
 
 /* Screen & Keyboard Cleaner */
 "cleaner.title" = "Lau màn hình & Vệ sinh phím";
@@ -303,6 +319,8 @@
 "clipboard.option.autoPasteDesc" = "Tự động gửi phím ⌘V vào ứng dụng đang hoạt động trước đó";
 "clipboard.option.plainText" = "Dán văn bản thuần";
 "clipboard.option.plainTextDesc" = "Loại bỏ định dạng rich text khi bấm ⇧Enter";
+"clipboard.option.cycleMode" = "Chế độ lướt nhanh (Cycle Mode)";
+"clipboard.option.cycleModeDesc" = "Giữ phím tắt và bấm lặp để lướt lịch sử, thả phím để dán ngay";
 "clipboard.section.dataTypes" = "Loại dữ liệu sao chép";
 "clipboard.option.saveText" = "Lưu văn bản";
 "clipboard.option.saveTextDesc" = "Lưu nội dung văn bản thuần túy và văn bản định dạng (RTF)";
@@ -332,11 +350,27 @@
 "clipboard.option.appIconsDesc" = "Hiển thị biểu tượng ứng dụng bạn đã copy nội dung";
 "clipboard.option.colorSwatch" = "Hiện ô màu sắc (Color Swatch)";
 "clipboard.option.colorSwatchDesc" = "Hiển thị ô xem trước màu cho các mã hex dạng #RRGGBB";
+"clipboard.option.showInvisibles" = "Hiển thị ký tự ẩn";
+"clipboard.option.showInvisiblesDesc" = "Hiển thị dấu xuống dòng (⏎), tab (⇥) và khoảng trắng thừa";
+"clipboard.storage.diskUsage" = "Dung lượng lưu trữ trên đĩa";
 "clipboard.section.pinsTitle" = "Mục đã ghim";
 "clipboard.pins.headline" = "Quản lý mục ghim nhanh chóng";
 "clipboard.pins.desc" = "Bạn có thể ghim/bỏ ghim bất kỳ mục nào bằng phím tắt ⌥P hoặc trong menu chuột phải.";
+"clipboard.pins.empty" = "Chưa có mục nào được ghim";
+"clipboard.pins.unpin" = "Bỏ ghim";
+"clipboard.pins.edit" = "Sửa";
+"clipboard.pins.save" = "Lưu";
+"clipboard.menu.pause" = "Tạm dừng lưu Clipboard";
+"clipboard.menu.resume" = "Tiếp tục lưu Clipboard";
+"clipboard.menu.ignoreNext" = "Bỏ qua lần sao chép kế tiếp";
 "clipboard.section.privacy" = "Tự động loại trừ ứng dụng bảo mật";
 "clipboard.status.protected" = "Đã bảo vệ";
+"clipboard.privacy.customApps" = "Ứng dụng loại trừ thêm";
+"clipboard.privacy.bundlePlaceholder" = "Ví dụ: com.example.app";
+"clipboard.privacy.regexTitle" = "Mẫu Regex bỏ qua";
+"clipboard.privacy.regexPlaceholder" = "Ví dụ: ^sk-[a-zA-Z0-9]+$";
+"clipboard.privacy.invalidRegex" = "Biểu thức Regex không hợp lệ";
+"clipboard.privacy.add" = "Thêm";
 
 /* Settings: Macro / Snippets */
 "macro.section.add" = "Thêm từ gõ tắt mới";
@@ -432,6 +466,7 @@
 "macro.constant.tokenShort" = "Mã";
 "macro.constant.copyTokenHelp" = "Chép mã %@ để chèn vào từ gõ tắt";
 "macro.constant.searchEmpty" = "Không tìm thấy mục phù hợp";
+"macro.constant.searchEmptyDesc" = "Thử tìm kiếm với từ khóa khác hoặc xóa bộ lọc.";
 "macro.constant.emptyDescGeneral" = "Lưu các nội dung dùng chung như Email, SĐT, Địa chỉ để chèn nhanh vào từ gõ tắt.";
 "macro.constant.subtitle" = "Lưu nội dung dùng chung để chèn nhanh vào bất kỳ từ gõ tắt nào";
 "macro.constant.tokenPrefix" = "Mã chèn: ";

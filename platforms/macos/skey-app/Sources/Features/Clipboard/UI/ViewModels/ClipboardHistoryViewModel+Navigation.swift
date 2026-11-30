@@ -11,16 +11,14 @@ public extension ClipboardHistoryViewModel {
     }
 
     func selectOnHover(id: UUID, hovering: Bool) {
-        autoPreviewTask?.cancel()
-
-        // When mouse leaves an item, clear selection only if this item was selected
-        if !hovering {
+        guard hovering else {
             if selectedItemID == id {
-                selectedItemID = nil
+                clearHoverSelection()
             }
             return
         }
 
+        autoPreviewTask?.cancel()
         if selectedItemID != id {
             selectedItemID = id
         }
@@ -35,8 +33,15 @@ public extension ClipboardHistoryViewModel {
                   self.selectedItemID == id,
                   !self.isPreviewOpen,
                   self.items.contains(where: { $0.id == id }) else { return }
-            self.togglePreview()
+            self.openPreviewFromHover()
         }
+    }
+
+    internal func clearHoverSelection() {
+        // The popover is a separate window. Leaving the list can mean entering the preview.
+        guard !isPreviewOpen else { return }
+        autoPreviewTask?.cancel()
+        selectedItemID = nil
     }
 
     func moveSelection(by delta: Int) {

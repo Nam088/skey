@@ -125,7 +125,7 @@ public final class UpdateCheckerService: NSObject, ObservableObject, URLSessionD
                     ? String(tagName.dropFirst(self.releaseTagPrefix.count))
                     : tagName.trimmingCharacters(in: CharacterSet(charactersIn: "vV "))
 
-                // Find Universal Zip or DMG asset
+                // Find Universal Zip asset for in-app auto-install
                 var downloadUrl: URL?
                 if let assets = json["assets"] as? [[String: Any]] {
                     for asset in assets {
@@ -138,11 +138,9 @@ public final class UpdateCheckerService: NSObject, ObservableObject, URLSessionD
                             if lowercased.contains("windows") || lowercased.hasSuffix(".msi") || lowercased.hasSuffix(".exe") {
                                 continue
                             }
-                            if name.hasSuffix(".zip") {
+                            if lowercased.hasSuffix(".zip") {
                                 downloadUrl = url
                                 break
-                            } else if name.hasSuffix(".dmg") && downloadUrl == nil {
-                                downloadUrl = url
                             }
                         }
                     }
@@ -171,6 +169,15 @@ public final class UpdateCheckerService: NSObject, ObservableObject, URLSessionD
     // MARK: - Start Download & Auto Install
 
     public func startUpdate(downloadUrl: URL) {
+        guard downloadUrl.pathExtension.lowercased() == "zip" else {
+            if case .updateAvailable(_, _, let htmlUrl, _) = state {
+                NSWorkspace.shared.open(htmlUrl)
+            } else {
+                NSWorkspace.shared.open(downloadUrl)
+            }
+            return
+        }
+
         state = .downloading(progress: 0.0)
 
         let config = URLSessionConfiguration.default
@@ -218,7 +225,8 @@ public final class UpdateCheckerService: NSObject, ObservableObject, URLSessionD
 
         let tempDir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("SKeyUpdate")
         let zipPath = tempDir.appendingPathComponent("update.zip")
-        let appDestination = "/Applications/SKey.app"
+        let bundlePath = Bundle.main.bundleURL.path
+        let appDestination = bundlePath.hasSuffix(".app") ? bundlePath : "/Applications/SKey.app"
 
         do {
             try? FileManager.default.removeItem(at: tempDir)
@@ -233,7 +241,9 @@ public final class UpdateCheckerService: NSObject, ObservableObject, URLSessionD
             unzipProcess.waitUntilExit()
 
             let extractedApp = tempDir.appendingPathComponent("SKey.app")
-            guard FileManager.default.fileExists(atPath: extractedApp.path) else {
+            let extractedExecutable = extractedApp.appendingPathComponent("Contents/MacOS/SKey")
+            guard FileManager.default.fileExists(atPath: extractedApp.path),
+                  FileManager.default.fileExists(atPath: extractedExecutable.path) else {
                 Task { @MainActor in
                     self.state = .error("Không tìm thấy tệp SKey.app trong gói cập nhật")
                 }

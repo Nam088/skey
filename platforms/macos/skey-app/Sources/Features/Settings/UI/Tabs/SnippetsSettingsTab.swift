@@ -7,6 +7,7 @@ public struct MacroTextArea: View {
     public let placeholder: String
     @Binding public var text: String
     public var minHeight: CGFloat
+    @FocusState private var isFocused: Bool
 
     public init(placeholder: String = "", text: Binding<String>, minHeight: CGFloat = 80) {
         self.placeholder = placeholder
@@ -18,26 +19,21 @@ public struct MacroTextArea: View {
         ZStack(alignment: .topLeading) {
             if text.isEmpty && !placeholder.isEmpty {
                 Text(placeholder)
-                    .font(.system(size: 12.5))
+                    .font(.system(size: 13))
                     .foregroundColor(Color(NSColor.placeholderTextColor))
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .allowsHitTesting(false)
             }
 
             TextEditor(text: $text)
-                .font(.system(size: 12.5))
+                .font(.system(size: 13))
                 .scrollContentBackground(.hidden)
-                .background(Color.clear)
-                .padding(6)
+                .focused($isFocused)
+                .padding(8)
                 .frame(minHeight: minHeight)
         }
-        .background(Color(NSColor.textBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(Color(NSColor.separatorColor).opacity(0.6), lineWidth: 0.5)
-        )
+        .skeyField(isFocused: isFocused)
     }
 }
 
@@ -128,6 +124,7 @@ public struct SnippetsSettingsTab: View {
     @ObservedObject var macroSettings = AppSettings.shared.macro
     @ObservedObject var loc = LocalizationService.shared
     @ObservedObject var navState = SettingsNavigationState.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // MARK: - Macro List State
     @State private var searchMacro: String = ""
@@ -204,10 +201,10 @@ public struct SnippetsSettingsTab: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             SubTabBar(items: subTabs, selectedTab: $navState.snippetsSubTab)
 
-            VStack(spacing: 14) {
+            VStack(spacing: 16) {
                 switch navState.snippetsSubTab {
                 case 0:
                     modernMacroManagementSection
@@ -221,7 +218,6 @@ public struct SnippetsSettingsTab: View {
                     EmptyView()
                 }
             }
-            .padding(.top, 2)
         }
         // Sheets for Add/Edit
         .sheet(item: $editingSnippet) { item in
@@ -291,8 +287,8 @@ public struct SnippetsSettingsTab: View {
         VStack(spacing: 12) {
             // Disabled Warning Banner (if disabled)
             if !macroSettings.isEnabled {
-                HStack(spacing: 10) {
-                    Image(systemName: "exclamationmark.triangle.fill")
+                HStack(spacing: 12) {
+                    Image(skeyIcon: "exclamationmark.triangle.fill")
                         .foregroundColor(.orange)
                         .font(.system(size: 13))
 
@@ -305,54 +301,24 @@ public struct SnippetsSettingsTab: View {
                     Button(L10n("macro.action.enableNow")) {
                         macroSettings.isEnabled = true
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(SKeyButtonStyle(.primary))
                     .controlSize(.small)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .background(Color.orange.opacity(0.12))
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .skeyCard()
             }
 
             // Controls Row 1: Search Field + Add Button
-            HStack(spacing: 10) {
-                // Search Input Field
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 11.5))
-                        .foregroundColor(.secondary)
-
-                    TextField(L10n("macro.placeholder.search"), text: $searchMacro)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 12))
-
-                    if !searchMacro.isEmpty {
-                        Button {
-                            searchMacro = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 6)
-                .background(Color(NSColor.controlBackgroundColor))
-                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .stroke(Color(NSColor.separatorColor).opacity(0.4), lineWidth: 0.5)
-                )
+            HStack(spacing: 8) {
+                SKeySearchField(L10n("macro.placeholder.search"), text: $searchMacro)
 
                 // Primary Add Button
                 Button {
                     isCreatingNewSnippet = true
                 } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 12))
+                    HStack(spacing: 4) {
+                        Image(skeyIcon: "plus.circle.fill", size: 16)
                         Text(L10n("macro.action.add"))
                             .font(.system(size: 12, weight: .semibold))
                             .lineLimit(1)
@@ -360,18 +326,17 @@ public struct SnippetsSettingsTab: View {
                     }
                     .padding(.horizontal, 4)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.regular)
+                .buttonStyle(SKeyButtonStyle(.primary))
             }
 
             // Controls Row 2: Filter Capsule Tabs + Count
-            HStack(spacing: 10) {
-                HStack(spacing: 3) {
+            HStack(spacing: 12) {
+                HStack(spacing: 4) {
                     filterTabButton(.all, count: macroSettings.items.count)
                     filterTabButton(.dynamic, count: dynamicMacrosCount)
                     filterTabButton(.constants, count: constantsMacrosCount)
                 }
-                .padding(2)
+                .padding(4)
                 .background(Color(NSColor.controlBackgroundColor).opacity(0.6))
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
 
@@ -380,6 +345,7 @@ public struct SnippetsSettingsTab: View {
                 let totalSuffix = filteredMacros.count != macroSettings.items.count ? String(format: L10n("macro.table.ofTotal"), macroSettings.items.count) : ""
                 Text("\(filteredMacros.count) \(L10n("macro.unit.items"))\(totalSuffix)")
                     .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
                     .foregroundColor(.secondary)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
@@ -400,11 +366,11 @@ public struct SnippetsSettingsTab: View {
                 }
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(.secondary)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .background(Color(NSColor.controlBackgroundColor).opacity(0.75))
 
-                Divider()
+                Divider().opacity(0.75)
 
                 // Table Rows List
                 if filteredMacros.isEmpty {
@@ -412,7 +378,7 @@ public struct SnippetsSettingsTab: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 24)
                 } else {
-                    LazyVStack(spacing: 5) {
+                    LazyVStack(spacing: 4) {
                         ForEach(filteredMacros) { item in
                             macroRowView(item: item)
                         }
@@ -420,25 +386,21 @@ public struct SnippetsSettingsTab: View {
                     .padding(8)
                 }
 
-                Divider()
+                Divider().opacity(0.75)
 
                 // Table Footer Bar
                 HStack {
                     Text(L10n("macro.table.doubleClickHint"))
-                        .font(.system(size: 10.5))
+                        .font(.system(size: 11))
                         .foregroundColor(.secondary.opacity(0.8))
 
                     Spacer()
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 7)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
                 .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
             }
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Color(NSColor.separatorColor).opacity(0.5), lineWidth: 0.5)
-            )
+            .skeyCard()
 
             // Quick Live Macro Tester Bar
             quickMacroTesterView
@@ -449,7 +411,7 @@ public struct SnippetsSettingsTab: View {
         let isSelected = selectedFilter == filter
 
         return Button {
-            withAnimation(.spring(response: 0.2, dampingFraction: 0.8)) {
+            withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion, duration: 0.14)) {
                 selectedFilter = filter
             }
         } label: {
@@ -459,17 +421,15 @@ public struct SnippetsSettingsTab: View {
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                 Text("\(count)")
-                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                    .padding(.horizontal, 4.5)
-                    .padding(.vertical, 1)
-                    .background(isSelected ? Color.white.opacity(0.3) : Color.secondary.opacity(0.18))
-                    .clipShape(Capsule())
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundColor(isSelected ? .white.opacity(0.85) : .secondary)
             }
             .foregroundColor(isSelected ? .white : .primary)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(isSelected ? Color.accentColor : Color.clear)
-            .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .background(isSelected ? SKeyTheme.accent : Color.clear)
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -480,74 +440,53 @@ public struct SnippetsSettingsTab: View {
         let lineCount = item.replacement.components(separatedBy: .newlines).count
 
         return HStack(spacing: 12) {
-            // 1. Shortcut Badge (Keycap Style)
+            // 1. Shortcut Badge (Flat Keycap Style)
             HStack(spacing: 4) {
                 Text(item.shortcut)
-                    .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
                     .foregroundColor(.primary)
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(Color(NSColor.controlColor).opacity(0.85))
-            .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .background(Color.primary.opacity(0.05))
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .stroke(Color(NSColor.separatorColor).opacity(0.7), lineWidth: 0.75)
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.24), lineWidth: 0.5)
             )
             .frame(width: 100, alignment: .leading)
 
-            Image(systemName: "arrow.right")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundColor(.secondary.opacity(0.4))
+            Image(skeyIcon: "arrow.right", size: 16)
+                .foregroundColor(.secondary.opacity(0.45))
 
-            // 2. Replacement Preview & Metadata Badges
-            VStack(alignment: .leading, spacing: 3) {
+            // 2. Replacement Preview & Restraint Metadata
+            VStack(alignment: .leading, spacing: 4) {
                 Text(item.replacement.replacingOccurrences(of: "\n", with: " ↵ "))
                     .font(.system(size: 12))
                     .foregroundColor(.primary)
                     .lineLimit(1)
 
-                HStack(spacing: 5) {
-                    if lineCount > 1 {
-                        HStack(spacing: 2) {
-                            Image(systemName: "text.alignleft")
-                                .font(.system(size: 8))
+                let hasMeta = lineCount > 1 || hasDynamicVariables(item.replacement) || item.replacement.contains("{$")
+                if hasMeta {
+                    HStack(spacing: 8) {
+                        if lineCount > 1 {
                             Text(String(format: L10n("macro.table.lineCount"), lineCount))
-                                .font(.system(size: 9.5, weight: .medium))
+                                .font(.system(size: 11, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundColor(.secondary)
                         }
-                        .foregroundColor(.secondary)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(Color(NSColor.quaternaryLabelColor).opacity(0.3))
-                        .clipShape(Capsule())
-                    }
 
-                    if hasDynamicVariables(item.replacement) {
-                        HStack(spacing: 2.5) {
-                            Image(systemName: "bolt.fill")
-                                .font(.system(size: 7.5))
+                        if hasDynamicVariables(item.replacement) {
                             Text(L10n("macro.filter.dynamic"))
-                                .font(.system(size: 9.5, weight: .medium))
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(SKeyTheme.accent)
                         }
-                        .foregroundColor(.blue)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(Color.blue.opacity(0.12))
-                        .clipShape(Capsule())
-                    }
 
-                    if item.replacement.contains("{$") {
-                        HStack(spacing: 2.5) {
-                            Image(systemName: "character.textbox")
-                                .font(.system(size: 7.5))
+                        if item.replacement.contains("{$") {
                             Text(L10n("macro.filter.constants"))
-                                .font(.system(size: 9.5, weight: .medium))
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(.secondary)
                         }
-                        .foregroundColor(.green)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(Color.green.opacity(0.12))
-                        .clipShape(Capsule())
                     }
                 }
             }
@@ -565,12 +504,11 @@ public struct SnippetsSettingsTab: View {
                         }
                     }
                 } label: {
-                    Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 11))
-                        .foregroundColor(isCopied ? .green : .secondary)
-                        .frame(width: 25, height: 25)
-                        .background(isCopied ? Color.green.opacity(0.12) : Color.clear)
-                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                    Image(skeyIcon: isCopied ? "checkmark" : "doc.on.doc", size: 16)
+                        .foregroundColor(isCopied ? .green : .primary.opacity(0.75))
+                        .frame(width: 26, height: 26)
+                        .background(isCopied ? Color.green.opacity(0.14) : Color.primary.opacity(0.06))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
                 .help(L10n("macro.action.copy"))
@@ -579,43 +517,41 @@ public struct SnippetsSettingsTab: View {
                 Button {
                     editingSnippet = item
                 } label: {
-                    Image(systemName: "pencil")
-                        .font(.system(size: 11.5))
-                        .foregroundColor(.accentColor)
-                        .frame(width: 25, height: 25)
-                        .background(Color.accentColor.opacity(0.08))
-                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                    Image(skeyIcon: "pencil", size: 16)
+                        .foregroundColor(SKeyTheme.accent)
+                        .frame(width: 26, height: 26)
+                        .background(SKeyTheme.accent.opacity(0.12))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
                 .help(L10n("macro.editor.editTitle"))
 
                 // Delete Button
                 Button {
-                    withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                    withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion, duration: 0.16)) {
                         macroSettings.remove(item: item)
                     }
                 } label: {
-                    Image(systemName: "trash")
-                        .font(.system(size: 11))
+                    Image(skeyIcon: "trash", size: 16)
                         .foregroundColor(.red.opacity(0.85))
-                        .frame(width: 25, height: 25)
+                        .frame(width: 26, height: 26)
                         .background(Color.red.opacity(0.08))
-                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
                 .help(L10n("macro.action.deleteHelp"))
             }
-            .frame(width: 85, alignment: .trailing)
+            .frame(width: 84, alignment: .trailing)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
         .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(isHovered ? Color(NSColor.controlBackgroundColor).opacity(0.95) : Color(NSColor.controlBackgroundColor).opacity(0.4))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .stroke(isHovered ? Color.accentColor.opacity(0.3) : Color(NSColor.separatorColor).opacity(0.2), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(isHovered ? Color(NSColor.separatorColor) : Color(NSColor.separatorColor).opacity(0.55), lineWidth: 0.5)
         )
         .onHover { isHov in
             hoveredSnippetID = isHov ? item.id : nil
@@ -628,8 +564,7 @@ public struct SnippetsSettingsTab: View {
 
     private var emptySnippetListView: some View {
         VStack(spacing: 12) {
-            Image(systemName: "text.badge.xmark")
-                .font(.system(size: 32))
+            Image(skeyIcon: "text.badge.xmark", size: 22)
                 .foregroundColor(.secondary.opacity(0.5))
 
             Text(searchMacro.isEmpty ? L10n("macro.status.empty") : L10n("macro.table.searchEmpty"))
@@ -637,7 +572,7 @@ public struct SnippetsSettingsTab: View {
                 .foregroundColor(.primary)
 
             Text(searchMacro.isEmpty ? L10n("macro.table.emptyDesc") : L10n("macro.table.searchEmptyDesc"))
-                .font(.system(size: 11.5))
+                .font(.system(size: 12))
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 280)
@@ -646,51 +581,47 @@ public struct SnippetsSettingsTab: View {
                 Button {
                     isCreatingNewSnippet = true
                 } label: {
-                    Label(L10n("macro.action.add"), systemImage: "plus.circle.fill")
+                    SKeyIconLabel(L10n("macro.action.add"), icon: "plus.circle.fill")
                         .font(.system(size: 12, weight: .medium))
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(SKeyButtonStyle(.primary))
                 .controlSize(.small)
                 .padding(.top, 4)
             }
         }
-        .padding(.vertical, 30)
+        .padding(.vertical, 32)
     }
 
     // Quick Live Macro Tester Bar
     private var quickMacroTesterView: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             ZStack {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(Color.accentColor.opacity(0.12))
                     .frame(width: 26, height: 26)
 
-                Image(systemName: "keyboard")
-                    .font(.system(size: 12, weight: .medium))
+                Image(skeyIcon: "keyboard", size: 16)
                     .foregroundColor(.accentColor)
             }
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(L10n("macro.test.title"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(.primary)
 
-                TextField(L10n("macro.test.placeholder"), text: $quickTestText)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 12, design: .monospaced))
+                SKeyTextField(L10n("macro.test.placeholder"), text: $quickTestText, isMonospaced: true)
                     .onChange(of: quickTestText) { _, newValue in
                         evaluateQuickTest(newValue)
                     }
             }
 
             if let result = quickTestMatchedExpansion {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.right.circle.fill")
-                        .font(.system(size: 11.5))
+                HStack(spacing: 8) {
+                    Image(skeyIcon: "arrow.right.circle.fill", size: 16)
                         .foregroundColor(.green)
 
                     Text(result)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundColor(.green)
                         .lineLimit(1)
                 }
@@ -698,7 +629,7 @@ public struct SnippetsSettingsTab: View {
                 .padding(.vertical, 4)
                 .background(Color.green.opacity(0.12))
                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .transition(.scale.combined(with: .opacity))
+                .transition(.opacity)
             } else if !quickTestText.trimmingCharacters(in: .whitespaces).isEmpty {
                 Text(L10n("macro.test.nomatch"))
                     .font(.system(size: 11))
@@ -712,8 +643,7 @@ public struct SnippetsSettingsTab: View {
                     quickTestText = ""
                     quickTestMatchedExpansion = nil
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 11.5))
+                    Image(skeyIcon: "xmark.circle.fill", size: 16)
                         .foregroundColor(.secondary)
                 }
                 .buttonStyle(.plain)
@@ -721,12 +651,7 @@ public struct SnippetsSettingsTab: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(Color(NSColor.separatorColor).opacity(0.35), lineWidth: 0.5)
-        )
+        .skeyCard()
     }
 
     private func evaluateQuickTest(_ text: String) {
@@ -737,11 +662,11 @@ public struct SnippetsSettingsTab: View {
         }
 
         if let matched = MacroEngine.shared.testExpand(shortcut: trimmed) {
-            withAnimation(.spring(response: 0.2, dampingFraction: 0.8)) {
+            withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion, duration: 0.14)) {
                 quickTestMatchedExpansion = matched
             }
         } else {
-            withAnimation(.spring(response: 0.2, dampingFraction: 0.8)) {
+            withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion, duration: 0.14)) {
                 quickTestMatchedExpansion = nil
             }
         }
@@ -758,12 +683,11 @@ public struct SnippetsSettingsTab: View {
                         .fill(Color.green.opacity(0.15))
                         .frame(width: 36, height: 36)
 
-                    Image(systemName: "character.textbox")
-                        .font(.system(size: 16, weight: .semibold))
+                    Image(skeyIcon: "character.textbox", size: 18)
                         .foregroundColor(.green)
                 }
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(L10n("macro.constant.infoTitle"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(.primary)
@@ -776,20 +700,14 @@ public struct SnippetsSettingsTab: View {
 
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(Color.green.opacity(0.08))
-            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .stroke(Color.green.opacity(0.25), lineWidth: 0.5)
-            )
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .skeyCard()
 
             // Direct Typing Prefix Config Bar
             HStack(spacing: 8) {
-                HStack(spacing: 5) {
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 10))
+                HStack(spacing: 4) {
+                    Image(skeyIcon: "bolt.fill", size: 16)
                         .foregroundColor(macroSettings.directConstantsEnabled ? .green : .secondary)
 
                     Text(L10n("macro.constant.directPrefixBar"))
@@ -798,51 +716,21 @@ public struct SnippetsSettingsTab: View {
                 }
 
                 if macroSettings.directConstantsEnabled {
-                    Menu {
-                        Section {
-                            ForEach([":", "$", ";", "@", "."], id: \.self) { p in
-                                Button {
-                                    macroSettings.constantPrefix = p
-                                    customPrefixInput = p
-                                } label: {
-                                    HStack {
-                                        Text("\(p)   (vd: \(p)email)")
-                                        if macroSettings.constantPrefix == p {
-                                            Image(systemName: "checkmark")
-                                        }
-                                    }
-                                }
+                    SKeyDropdown(
+                        selection: Binding(
+                            get: { macroSettings.constantPrefix },
+                            set: { prefix in
+                                macroSettings.constantPrefix = prefix
+                                customPrefixInput = prefix
                             }
+                        ),
+                        options: [":", "$", ";", "@", "."].map {
+                            SKeyDropdownOption($0, title: "\($0)   (vd: \($0)email)", selectedTitle: $0)
                         }
-                    } label: {
-                        HStack(spacing: 3) {
-                            Text(macroSettings.constantPrefix)
-                                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
-                                .foregroundColor(.green)
-                            Image(systemName: "chevron.up.chevron.down")
-                                .font(.system(size: 8))
-                                .foregroundColor(.secondary)
-                        }
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(Color.green.opacity(0.12))
-                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
+                    )
 
-                    TextField("prefix", text: $customPrefixInput)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .frame(width: 28)
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 2)
-                        .background(Color(NSColor.controlBackgroundColor))
-                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .stroke(Color(NSColor.separatorColor).opacity(0.4), lineWidth: 0.5)
-                        )
+                    SKeyTextField("prefix", text: $customPrefixInput, isMonospaced: true)
+                        .frame(width: 64)
                         .onChange(of: customPrefixInput) { _, newVal in
                             let trimmed = newVal.trimmingCharacters(in: .whitespaces)
                             if !trimmed.isEmpty {
@@ -851,7 +739,7 @@ public struct SnippetsSettingsTab: View {
                         }
 
                     Text(String(format: L10n("macro.constant.directPrefixDesc"), macroSettings.constantPrefix))
-                        .font(.system(size: 10.5))
+                        .font(.system(size: 11))
                         .foregroundColor(.secondary)
                         .lineLimit(1)
                 }
@@ -862,45 +750,13 @@ public struct SnippetsSettingsTab: View {
                     .toggleStyle(.switch)
                     .controlSize(.mini)
             }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 6)
-            .background(Color(NSColor.controlBackgroundColor).opacity(0.55))
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(Color(NSColor.separatorColor).opacity(0.35), lineWidth: 0.5)
-            )
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .skeyCard()
 
             // Top Controls Bar: Search + Add Button
-            HStack(spacing: 10) {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 11.5))
-                        .foregroundColor(.secondary)
-
-                    TextField(L10n("macro.constant.searchPlaceholder"), text: $searchConstant)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 12))
-
-                    if !searchConstant.isEmpty {
-                        Button {
-                            searchConstant = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 6)
-                .background(Color(NSColor.controlBackgroundColor))
-                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .stroke(Color(NSColor.separatorColor).opacity(0.4), lineWidth: 0.5)
-                )
+            HStack(spacing: 8) {
+                SKeySearchField(L10n("macro.constant.searchPlaceholder"), text: $searchConstant)
 
                 Spacer()
 
@@ -908,9 +764,8 @@ public struct SnippetsSettingsTab: View {
                 Button {
                     isCreatingNewConstant = true
                 } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 12.5))
+                    HStack(spacing: 4) {
+                        Image(skeyIcon: "plus.circle.fill", size: 17)
                         Text(L10n("macro.constant.addBtn"))
                             .font(.system(size: 12, weight: .semibold))
                             .lineLimit(1)
@@ -918,7 +773,7 @@ public struct SnippetsSettingsTab: View {
                     }
                     .padding(.horizontal, 4)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(SKeyButtonStyle(.primary))
                 .tint(.green)
                 .controlSize(.regular)
             }
@@ -938,11 +793,11 @@ public struct SnippetsSettingsTab: View {
                 }
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(.secondary)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .background(Color(NSColor.controlBackgroundColor).opacity(0.75))
 
-                Divider()
+                Divider().opacity(0.75)
 
                 // Table Rows List
                 if filteredConstants.isEmpty {
@@ -950,7 +805,7 @@ public struct SnippetsSettingsTab: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 24)
                 } else {
-                    LazyVStack(spacing: 5) {
+                    LazyVStack(spacing: 4) {
                         ForEach(filteredConstants) { item in
                             constantRowView(item: item)
                         }
@@ -958,29 +813,26 @@ public struct SnippetsSettingsTab: View {
                     .padding(8)
                 }
 
-                Divider()
+                Divider().opacity(0.75)
 
                 // Table Footer Bar
                 HStack {
                     Text("\(filteredConstants.count) \(L10n("macro.constant.unit"))")
                         .font(.system(size: 11))
+                        .monospacedDigit()
                         .foregroundColor(.secondary)
 
                     Spacer()
 
                     Text(L10n("macro.table.doubleClickHint"))
-                        .font(.system(size: 10.5))
+                        .font(.system(size: 11))
                         .foregroundColor(.secondary.opacity(0.8))
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 7)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
                 .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
             }
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Color(NSColor.separatorColor).opacity(0.5), lineWidth: 0.5)
-            )
+            .skeyCard()
         }
     }
 
@@ -991,31 +843,30 @@ public struct SnippetsSettingsTab: View {
 
         return HStack(spacing: 12) {
             // 1. Token Pill Badge & Direct Typing Tag
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 4) {
                     Text(item.token)
-                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                        .font(.system(size: 12, weight: .bold, design: .monospaced))
                         .foregroundColor(.green)
                 }
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
                 .background(Color.green.opacity(0.12))
                 .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .stroke(Color.green.opacity(0.35), lineWidth: 0.75)
+                        .stroke(Color.green.opacity(0.35), lineWidth: 0.5)
                 )
 
                 if macroSettings.directConstantsEnabled && !macroSettings.constantPrefix.isEmpty {
                     Text("\(macroSettings.constantPrefix)\(item.key)")
-                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundColor(.secondary.opacity(0.8))
                 }
             }
             .frame(width: 120, alignment: .leading)
 
-            Image(systemName: "arrow.right")
-                .font(.system(size: 9, weight: .semibold))
+            Image(skeyIcon: "arrow.right", size: 16)
                 .foregroundColor(.secondary.opacity(0.4))
 
             // 2. Value Text Preview
@@ -1039,8 +890,7 @@ public struct SnippetsSettingsTab: View {
                         }
                     }
                 } label: {
-                    Image(systemName: isTokenCopied ? "checkmark" : "tag.fill")
-                        .font(.system(size: 11))
+                    Image(skeyIcon: isTokenCopied ? "checkmark" : "tag.fill", size: 16)
                         .foregroundColor(.green)
                         .frame(width: 25, height: 25)
                         .background(isTokenCopied ? Color.green.opacity(0.25) : Color.green.opacity(0.12))
@@ -1061,9 +911,8 @@ public struct SnippetsSettingsTab: View {
                         }
                     }
                 } label: {
-                    Image(systemName: isValueCopied ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 11))
-                        .foregroundColor(isValueCopied ? .green : .secondary)
+                    Image(skeyIcon: isValueCopied ? "checkmark" : "doc.on.doc", size: 16)
+                        .foregroundColor(isValueCopied ? .green : .primary.opacity(0.75))
                         .frame(width: 25, height: 25)
                         .background(isValueCopied ? Color.green.opacity(0.12) : Color.clear)
                         .clipShape(RoundedRectangle(cornerRadius: 5))
@@ -1075,11 +924,10 @@ public struct SnippetsSettingsTab: View {
                 Button {
                     editingConstant = item
                 } label: {
-                    Image(systemName: "pencil")
-                        .font(.system(size: 11.5))
-                        .foregroundColor(.green)
+                    Image(skeyIcon: "pencil", size: 16)
+                        .foregroundColor(SKeyTheme.accent)
                         .frame(width: 25, height: 25)
-                        .background(Color.green.opacity(0.08))
+                        .background(SKeyTheme.accent.opacity(0.14))
                         .clipShape(RoundedRectangle(cornerRadius: 5))
                 }
                 .buttonStyle(.plain)
@@ -1087,12 +935,11 @@ public struct SnippetsSettingsTab: View {
 
                 // Delete Button
                 Button {
-                    withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                    withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion)) {
                         macroSettings.removeConstant(item: item)
                     }
                 } label: {
-                    Image(systemName: "trash")
-                        .font(.system(size: 11))
+                    Image(skeyIcon: "trash", size: 16)
                         .foregroundColor(.red.opacity(0.85))
                         .frame(width: 25, height: 25)
                         .background(Color.red.opacity(0.08))
@@ -1103,15 +950,15 @@ public struct SnippetsSettingsTab: View {
             }
             .frame(width: 125, alignment: .trailing)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(isHovered ? Color(NSColor.controlBackgroundColor).opacity(0.95) : Color(NSColor.controlBackgroundColor).opacity(0.4))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .stroke(isHovered ? Color.green.opacity(0.35) : Color(NSColor.separatorColor).opacity(0.2), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(isHovered ? Color.green.opacity(0.55) : Color(NSColor.separatorColor).opacity(0.55), lineWidth: 0.5)
         )
         .onHover { isHov in
             hoveredConstantID = isHov ? item.id : nil
@@ -1124,8 +971,7 @@ public struct SnippetsSettingsTab: View {
 
     private var emptyConstantListView: some View {
         VStack(spacing: 12) {
-            Image(systemName: "character.textbox")
-                .font(.system(size: 32))
+            Image(skeyIcon: "character.textbox", size: 22)
                 .foregroundColor(.green.opacity(0.5))
 
             Text(searchConstant.isEmpty ? L10n("macro.constant.empty") : L10n("macro.constant.searchEmpty"))
@@ -1133,7 +979,7 @@ public struct SnippetsSettingsTab: View {
                 .foregroundColor(.primary)
 
             Text(searchConstant.isEmpty ? L10n("macro.constant.emptyDescGeneral") : L10n("macro.constant.searchEmptyDesc"))
-                .font(.system(size: 11.5))
+                .font(.system(size: 12))
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 280)
@@ -1142,16 +988,16 @@ public struct SnippetsSettingsTab: View {
                 Button {
                     isCreatingNewConstant = true
                 } label: {
-                    Label(L10n("macro.constant.addBtn"), systemImage: "plus.circle.fill")
+                    SKeyIconLabel(L10n("macro.constant.addBtn"), icon: "plus.circle.fill")
                         .font(.system(size: 12, weight: .medium))
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(SKeyButtonStyle(.primary))
                 .tint(.green)
                 .controlSize(.small)
                 .padding(.top, 4)
             }
         }
-        .padding(.vertical, 30)
+        .padding(.vertical, 32)
     }
 
     // MARK: - 3. Tab 3: Options
@@ -1210,14 +1056,17 @@ public struct SnippetsSettingsTab: View {
                         subtitle: L10n("macro.option.constantPrefixDesc"),
                         showDivider: false
                     ) {
-                        Picker("", selection: $macroSettings.constantPrefix) {
-                            Text(":  (Hai chấm)").tag(":")
-                            Text("$  (Đô la)").tag("$")
-                            Text(";  (Chấm phẩy)").tag(";")
-                            Text("@  (A còng)").tag("@")
-                            Text(".  (Dấu chấm)").tag(".")
-                        }
-                        .frame(width: 140)
+                        SKeyDropdown(
+                            selection: $macroSettings.constantPrefix,
+                            options: [
+                                SKeyDropdownOption(":", title: ":  (Hai chấm)"),
+                                SKeyDropdownOption("$", title: "$  (Đô la)"),
+                                SKeyDropdownOption(";", title: ";  (Chấm phẩy)"),
+                                SKeyDropdownOption("@", title: "@  (A còng)"),
+                                SKeyDropdownOption(".", title: ".  (Dấu chấm)")
+                            ],
+                            width: 140
+                        )
                     }
                 }
             }
@@ -1236,7 +1085,7 @@ public struct SnippetsSettingsTab: View {
                     Button(L10n("macro.action.exportBtn")) {
                         exportMacrosToFile()
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SKeyButtonStyle(.secondary))
                 }
 
                 SettingsRow(
@@ -1247,7 +1096,7 @@ public struct SnippetsSettingsTab: View {
                     Button(L10n("macro.action.importBtn")) {
                         importMacrosFromFile()
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SKeyButtonStyle(.secondary))
                 }
             }
         }
@@ -1345,17 +1194,9 @@ public struct SnippetEditorSheet: View {
         VStack(spacing: 0) {
             // Sheet Header
             HStack(spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.accentColor.gradient)
-                        .frame(width: 34, height: 34)
+                SKeyIconBadge(existingSnippet != nil ? "pencil" : "plus", color: MainTab.snippets.badgeColor, size: 36, iconSize: 18)
 
-                    Image(systemName: existingSnippet != nil ? "pencil" : "plus")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundColor(.white)
-                }
-
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(existingSnippet != nil ? L10n("macro.editor.editTitle") : L10n("macro.editor.createTitle"))
                         .font(.system(size: 14, weight: .bold))
                         .foregroundColor(.primary)
@@ -1370,22 +1211,21 @@ public struct SnippetEditorSheet: View {
                 Button {
                     onCancel()
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 16))
-                        .foregroundColor(.secondary.opacity(0.7))
+                    Image(skeyIcon: "xmark.circle.fill", size: 16)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SKeyButtonStyle(.secondary, isSquare: true))
+                .accessibilityLabel(L10n("common.cancel"))
             }
             .padding(.horizontal, 20)
-            .padding(.top, 18)
-            .padding(.bottom, 14)
+            .padding(.top, 20)
+            .padding(.bottom, 16)
 
-            Divider()
+            Divider().opacity(0.75)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     // 1. Phím tắt (Shortcut)
-                    VStack(alignment: .leading, spacing: 5) {
+                    VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text(L10n("macro.placeholder.shortcut"))
                                 .font(.system(size: 12, weight: .semibold))
@@ -1395,22 +1235,19 @@ public struct SnippetEditorSheet: View {
 
                             if isDuplicateShortcut {
                                 HStack(spacing: 4) {
-                                    Image(systemName: "exclamationmark.triangle.fill")
-                                        .font(.system(size: 10))
+                                    Image(skeyIcon: "exclamationmark.triangle.fill", size: 16)
                                     Text(L10n("macro.editor.duplicateWarning"))
-                                        .font(.system(size: 10.5, weight: .medium))
+                                        .font(.system(size: 11, weight: .medium))
                                 }
                                 .foregroundColor(.orange)
                             }
                         }
 
-                        TextField(L10n("macro.placeholder.shortcutExample"), text: $shortcut)
-                            .textFieldStyle(.roundedBorder)
-                            .font(.system(size: 13, weight: .medium, design: .monospaced))
+                        SKeyTextField(L10n("macro.placeholder.shortcutExample"), text: $shortcut, isMonospaced: true)
                     }
 
                     // 2. Nội dung mở rộng (Replacement)
-                    VStack(alignment: .leading, spacing: 5) {
+                    VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text(L10n("macro.placeholder.replacement"))
                                 .font(.system(size: 12, weight: .semibold))
@@ -1420,7 +1257,8 @@ public struct SnippetEditorSheet: View {
 
                             let lines = replacement.components(separatedBy: .newlines).count
                             Text(String(format: L10n("macro.editor.counter"), replacement.count, lines))
-                                .font(.system(size: 10.5))
+                                .font(.system(size: 11))
+                                .monospacedDigit()
                                 .foregroundColor(.secondary)
                         }
 
@@ -1433,42 +1271,38 @@ public struct SnippetEditorSheet: View {
 
                     // 3. Quick Insert Variables & Constants Library
                     if macroSettings.dynamicVariablesEnabled {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Image(systemName: "sparkles")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.accentColor)
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 8) {
+                                SKeyIconBadge("sparkles", color: MainTab.snippets.badgeColor, size: 24)
                                 Text(L10n("macro.editor.insertVars"))
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(.secondary)
-
-                                Spacer()
-
-                                // Category Picker
-                                Picker("", selection: $selectedChipCategory) {
-                                    Text(L10n("macro.editor.category.time")).tag(0)
-                                    Text(L10n("macro.editor.category.system")).tag(1)
-                                    Text(L10n("macro.editor.category.constants") + " (\(macroSettings.constants.count))").tag(2)
-                                }
-                                .pickerStyle(.segmented)
-                                .frame(width: 250)
+                                    .font(.system(size: 12, weight: .semibold))
                             }
 
+                            SubTabBar(items: [
+                                SubTabItem(id: 0, title: L10n("macro.editor.category.time"), icon: ""),
+                                SubTabItem(id: 1, title: L10n("macro.editor.category.system"), icon: ""),
+                                SubTabItem(
+                                    id: 2,
+                                    title: L10n("macro.editor.category.constants") + " (\(macroSettings.constants.count))",
+                                    icon: ""
+                                )
+                            ], selectedTab: $selectedChipCategory)
+
                             if selectedChipCategory == 0 {
-                                FlowLayout(horizontalSpacing: 5, verticalSpacing: 5) {
-                                    timeVariableChip("{date}", desc: L10n("macro.var.date"))
-                                    timeVariableChip("{time}", desc: L10n("macro.var.time"))
-                                    timeVariableChip("{datetime}", desc: L10n("macro.var.datetime"))
-                                    timeVariableChip("{weekday}", desc: L10n("macro.var.weekday"))
-                                    timeVariableChip("{timestamp}", desc: L10n("macro.var.timestamp"))
-                                    timeVariableChip("{year}", desc: L10n("macro.var.year"))
-                                    timeVariableChip("{month}", desc: L10n("macro.var.month"))
-                                    timeVariableChip("{day}", desc: L10n("macro.var.day"))
+                                FlowLayout(horizontalSpacing: 4, verticalSpacing: 4) {
+                                    variableChip("{date}", desc: L10n("macro.var.date"), color: MainTab.snippets.badgeColor)
+                                    variableChip("{time}", desc: L10n("macro.var.time"), color: MainTab.snippets.badgeColor)
+                                    variableChip("{datetime}", desc: L10n("macro.var.datetime"), color: MainTab.snippets.badgeColor)
+                                    variableChip("{weekday}", desc: L10n("macro.var.weekday"), color: MainTab.snippets.badgeColor)
+                                    variableChip("{timestamp}", desc: L10n("macro.var.timestamp"), color: MainTab.snippets.badgeColor)
+                                    variableChip("{year}", desc: L10n("macro.var.year"), color: MainTab.snippets.badgeColor)
+                                    variableChip("{month}", desc: L10n("macro.var.month"), color: MainTab.snippets.badgeColor)
+                                    variableChip("{day}", desc: L10n("macro.var.day"), color: MainTab.snippets.badgeColor)
                                 }
                             } else if selectedChipCategory == 1 {
-                                FlowLayout(horizontalSpacing: 5, verticalSpacing: 5) {
-                                    systemVariableChip("{clipboard}", desc: L10n("macro.var.clipboard"))
-                                    systemVariableChip("{uuid}", desc: L10n("macro.var.uuid"))
+                                FlowLayout(horizontalSpacing: 4, verticalSpacing: 4) {
+                                    variableChip("{clipboard}", desc: L10n("macro.var.clipboard"), color: Color.teal)
+                                    variableChip("{uuid}", desc: L10n("macro.var.uuid"), color: Color.teal)
                                 }
                             } else {
                                 if macroSettings.constants.isEmpty {
@@ -1477,24 +1311,22 @@ public struct SnippetEditorSheet: View {
                                         .foregroundColor(.secondary)
                                         .padding(.vertical, 4)
                                 } else {
-                                    FlowLayout(horizontalSpacing: 5, verticalSpacing: 5) {
+                                    FlowLayout(horizontalSpacing: 4, verticalSpacing: 4) {
                                         ForEach(macroSettings.constants) { c in
-                                            constantVariableChip(c.token, desc: c.value)
+                                            variableChip(c.token, desc: c.value, color: Color.purple)
                                         }
                                     }
                                 }
                             }
                         }
-                        .padding(10)
-                        .background(Color(NSColor.controlBackgroundColor).opacity(0.45))
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .padding(12)
+                        .skeyCard()
                     }
 
                     // 4. Live Expansion Preview Box
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 4) {
-                            Image(systemName: "eye.fill")
-                                .font(.system(size: 10.5))
+                            Image(skeyIcon: "eye.fill", size: 16)
                                 .foregroundColor(.secondary)
                             Text(L10n("macro.editor.livePreview"))
                                 .font(.system(size: 11, weight: .semibold))
@@ -1509,22 +1341,22 @@ public struct SnippetEditorSheet: View {
 
                             Spacer()
                         }
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .background(Color(NSColor.controlBackgroundColor).opacity(0.7))
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .skeyCard()
                     }
                 }
                 .padding(20)
             }
 
-            Divider()
+            Divider().opacity(0.75)
 
             // Sheet Footer Bar
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Button(L10n("common.cancel")) {
                     onCancel()
                 }
+                .buttonStyle(SKeyButtonStyle(.secondary))
                 .keyboardShortcut(.escape, modifiers: [])
 
                 Spacer()
@@ -1537,17 +1369,18 @@ public struct SnippetEditorSheet: View {
                 } label: {
                     Text(existingSnippet != nil ? L10n("common.save") : L10n("macro.action.addSubmit"))
                         .font(.system(size: 12, weight: .semibold))
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, 8)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(SKeyButtonStyle(.primary))
                 .keyboardShortcut(.return, modifiers: [])
                 .disabled(shortcut.trimmingCharacters(in: .whitespaces).isEmpty || replacement.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
-            .background(Color(NSColor.windowBackgroundColor))
+            .background(SKeyTheme.cardBackground)
         }
-        .frame(minWidth: 540, idealWidth: 560, minHeight: 480, maxHeight: 580)
+        .frame(minWidth: 540, idealWidth: 560, minHeight: 480, maxHeight: 616)
+        .skeyCard()
     }
 
     private func appendToken(_ token: String) {
@@ -1560,69 +1393,25 @@ public struct SnippetEditorSheet: View {
         }
     }
 
-    private func timeVariableChip(_ token: String, desc: String) -> some View {
+    private func variableChip(_ token: String, desc: String, color: Color) -> some View {
         Button {
             appendToken(token)
         } label: {
-            HStack(spacing: 3) {
-                Image(systemName: "plus")
-                    .font(.system(size: 7.5, weight: .bold))
+            HStack(spacing: 4) {
+                Image(skeyIcon: "plus", size: 16)
+                    .foregroundStyle(color)
                 Text(token)
-                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
                 Text("(\(desc))")
-                    .font(.system(size: 9))
-                    .foregroundColor(.secondary)
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
-            .background(Color.blue.opacity(0.12))
-            .foregroundColor(.blue)
-            .clipShape(Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func systemVariableChip(_ token: String, desc: String) -> some View {
-        Button {
-            appendToken(token)
-        } label: {
-            HStack(spacing: 3) {
-                Image(systemName: "plus")
-                    .font(.system(size: 7.5, weight: .bold))
-                Text(token)
-                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                Text("(\(desc))")
-                    .font(.system(size: 9))
-                    .foregroundColor(.secondary)
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
-            .background(Color.teal.opacity(0.12))
-            .foregroundColor(.teal)
-            .clipShape(Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func constantVariableChip(_ token: String, desc: String) -> some View {
-        Button {
-            appendToken(token)
-        } label: {
-            HStack(spacing: 3) {
-                Image(systemName: "plus")
-                    .font(.system(size: 7.5, weight: .bold))
-                Text(token)
-                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                Text("(\(desc))")
-                    .font(.system(size: 9))
-                    .foregroundColor(.secondary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
-            .background(Color.green.opacity(0.12))
-            .foregroundColor(.green)
-            .clipShape(Capsule())
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(SKeyTheme.inputBackground, in: Capsule())
+            .overlay { Capsule().strokeBorder(SKeyTheme.separator, lineWidth: 0.5) }
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -1670,17 +1459,9 @@ public struct ConstantEditorSheet: View {
         VStack(spacing: 0) {
             // Sheet Header
             HStack(spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.green.gradient)
-                        .frame(width: 34, height: 34)
+                SKeyIconBadge("character.textbox", color: .teal, size: 36, iconSize: 18)
 
-                    Image(systemName: "character.textbox")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundColor(.white)
-                }
-
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(existingConstant != nil ? L10n("macro.constant.editTitle") : L10n("macro.constant.createTitle"))
                         .font(.system(size: 14, weight: .bold))
                         .foregroundColor(.primary)
@@ -1695,21 +1476,20 @@ public struct ConstantEditorSheet: View {
                 Button {
                     onCancel()
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 16))
-                        .foregroundColor(.secondary.opacity(0.7))
+                    Image(skeyIcon: "xmark.circle.fill", size: 16)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SKeyButtonStyle(.secondary, isSquare: true))
+                .accessibilityLabel(L10n("common.cancel"))
             }
             .padding(.horizontal, 20)
-            .padding(.top, 18)
-            .padding(.bottom, 14)
+            .padding(.top, 20)
+            .padding(.bottom, 16)
 
-            Divider()
+            Divider().opacity(0.75)
 
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
                 // 1. Tên biến (Key)
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text(L10n("macro.constant.keyLabel"))
                             .font(.system(size: 12, weight: .semibold))
@@ -1719,23 +1499,20 @@ public struct ConstantEditorSheet: View {
 
                         if isDuplicateKey {
                             HStack(spacing: 4) {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                                    .font(.system(size: 10))
+                                Image(skeyIcon: "exclamationmark.triangle.fill", size: 16)
                                 Text(L10n("macro.constant.duplicateWarning"))
-                                    .font(.system(size: 10.5, weight: .medium))
+                                    .font(.system(size: 11, weight: .medium))
                             }
                             .foregroundColor(.orange)
                         }
                     }
 
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         Text("{$")
                             .font(.system(size: 13, weight: .bold, design: .monospaced))
                             .foregroundColor(.green)
 
-                        TextField(L10n("macro.constant.keyExample"), text: $key)
-                            .textFieldStyle(.roundedBorder)
-                            .font(.system(size: 13, weight: .medium, design: .monospaced))
+                        SKeyTextField(L10n("macro.constant.keyExample"), text: $key, isMonospaced: true)
 
                         Text("}")
                             .font(.system(size: 13, weight: .bold, design: .monospaced))
@@ -1743,7 +1520,7 @@ public struct ConstantEditorSheet: View {
                     }
 
                     if !sanitizedKey.isEmpty {
-                        HStack(spacing: 3) {
+                        HStack(spacing: 4) {
                             Text(L10n("macro.constant.tokenPrefix"))
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
@@ -1755,7 +1532,7 @@ public struct ConstantEditorSheet: View {
                 }
 
                 // 2. Giá trị (Value)
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(L10n("macro.constant.valueLabel"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(.primary)
@@ -1771,24 +1548,23 @@ public struct ConstantEditorSheet: View {
                 if !sanitizedKey.isEmpty && !value.trimmingCharacters(in: .whitespaces).isEmpty {
                     HStack(spacing: 8) {
                         Text("{$" + sanitizedKey + "}")
-                            .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                            .font(.system(size: 12, weight: .bold, design: .monospaced))
                             .foregroundColor(.green)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
                             .background(Color.green.opacity(0.12))
                             .clipShape(RoundedRectangle(cornerRadius: 4))
 
-                        Image(systemName: "arrow.right")
-                            .font(.system(size: 9))
+                        Image(skeyIcon: "arrow.right", size: 16)
                             .foregroundColor(.secondary)
 
                         Text(value.replacingOccurrences(of: "\n", with: " "))
-                            .font(.system(size: 11.5))
+                            .font(.system(size: 12))
                             .foregroundColor(.primary)
                             .lineLimit(1)
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color(NSColor.controlBackgroundColor).opacity(0.6))
                     .clipShape(RoundedRectangle(cornerRadius: 6))
@@ -1798,13 +1574,14 @@ public struct ConstantEditorSheet: View {
             }
             .padding(20)
 
-            Divider()
+            Divider().opacity(0.75)
 
             // Sheet Footer Bar
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Button(L10n("common.cancel")) {
                     onCancel()
                 }
+                .buttonStyle(SKeyButtonStyle(.secondary))
                 .keyboardShortcut(.escape, modifiers: [])
 
                 Spacer()
@@ -1817,17 +1594,17 @@ public struct ConstantEditorSheet: View {
                 } label: {
                     Text(existingConstant != nil ? L10n("common.save") : L10n("macro.constant.addBtn"))
                         .font(.system(size: 12, weight: .semibold))
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, 8)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.green)
+                .buttonStyle(SKeyButtonStyle(.primary))
                 .keyboardShortcut(.return, modifiers: [])
                 .disabled(sanitizedKey.isEmpty || value.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
-            .background(Color(NSColor.windowBackgroundColor))
+            .background(SKeyTheme.cardBackground)
         }
         .frame(minWidth: 480, idealWidth: 500, minHeight: 380, maxHeight: 440)
+        .skeyCard()
     }
 }

@@ -12,7 +12,7 @@ public struct ShortcutRecorderView: View {
     @State private var eventMonitor: Any? = nil
     @State private var peakModifierChord: ShortcutModifiers = []
     @State private var isHovered: Bool = false
-    @State private var pulseAnimation: Bool = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
         shortcut: Binding<KeyShortcut>,
@@ -28,30 +28,26 @@ public struct ShortcutRecorderView: View {
                 startRecording()
             }
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 if isRecording {
                     // Recording Active State
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         Circle()
                             .fill(Color.red)
-                            .frame(width: 6.5, height: 6.5)
-                            .scaleEffect(pulseAnimation ? 1.2 : 0.8)
-                            .opacity(pulseAnimation ? 1.0 : 0.5)
-                            .animation(Animation.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulseAnimation)
-                            .onAppear { pulseAnimation = true }
+                            .frame(width: 8, height: 8)
 
                         if liveModifiers.isEmpty {
                             Text(L10n("shortcut.recording.prompt"))
-                                .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                                .font(.system(size: 12, weight: .medium, design: .rounded))
                                 .foregroundColor(.primary)
                         } else {
-                            HStack(spacing: 3) {
+                            HStack(spacing: 4) {
                                 ForEach(liveModifiers.symbolList, id: \.self) { symbol in
                                     KeyCapBadge(symbol, isHighlighted: true)
                                 }
                                 Text("...")
                                     .font(.system(size: 12, weight: .bold))
-                                    .foregroundColor(.accentColor)
+                                    .foregroundColor(SKeyTheme.accent)
                             }
                         }
 
@@ -60,8 +56,7 @@ public struct ShortcutRecorderView: View {
                         Button {
                             stopRecording()
                         } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 12))
+                            Image(skeyIcon: "xmark.circle.fill", size: 16)
                                 .foregroundColor(.secondary)
                         }
                         .buttonStyle(.plain)
@@ -76,39 +71,20 @@ public struct ShortcutRecorderView: View {
                         }
 
                         if isHovered {
-                            Image(systemName: "pencil")
-                                .font(.system(size: 9, weight: .medium))
-                                .foregroundColor(.accentColor)
-                                .transition(.opacity.combined(with: .scale))
+                            Image(skeyIcon: "pencil", size: 16)
+                                .foregroundColor(SKeyTheme.accent)
+                                .transition(.opacity)
                         }
                     }
                 }
             }
             .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .frame(minHeight: 26)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(
-                        isRecording
-                            ? Color.accentColor.opacity(0.08)
-                            : (isHovered ? Color(NSColor.controlAccentColor).opacity(0.08) : Color(NSColor.controlBackgroundColor).opacity(0.4))
-                    )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .stroke(
-                        isRecording
-                            ? Color.accentColor
-                            : (isHovered ? Color.accentColor.opacity(0.5) : Color(NSColor.separatorColor).opacity(0.4)),
-                        lineWidth: isRecording ? 1.5 : 0.8
-                    )
-                    .shadow(color: isRecording ? Color.accentColor.opacity(0.25) : Color.clear, radius: 3)
-            )
+            .frame(height: 30)
+            .skeyField(isFocused: isRecording)
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.15)) {
+            withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion, duration: 0.15)) {
                 isHovered = hovering
             }
         }
@@ -123,7 +99,6 @@ public struct ShortcutRecorderView: View {
     private func startRecording() {
         guard !isRecording else { return }
         isRecording = true
-        pulseAnimation = true
         liveModifiers = []
         peakModifierChord = []
 
@@ -134,7 +109,6 @@ public struct ShortcutRecorderView: View {
 
     private func stopRecording() {
         isRecording = false
-        pulseAnimation = false
         liveModifiers = []
         peakModifierChord = []
         if let monitor = eventMonitor {
@@ -202,6 +176,7 @@ public struct ShortcutPickerView: View {
     public var target: ShortcutSettings.ShortcutTarget?
 
     @ObservedObject private var shortcutSettings = AppSettings.shared.shortcuts
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
         preset: Binding<String>,
@@ -222,7 +197,7 @@ public struct ShortcutPickerView: View {
 
     public var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 // 1. Interactive Modern Shortcut Recorder Field
                 ShortcutRecorderView(
                     shortcut: Binding(
@@ -247,7 +222,7 @@ public struct ShortcutPickerView: View {
                                 shortcut = p.shortcut
                             } label: {
                                 if shortcut == p.shortcut {
-                                    Label(p.name, systemImage: "checkmark")
+                                    SKeyIconLabel(p.name, icon: "checkmark")
                                 } else {
                                     Text(p.name)
                                 }
@@ -256,68 +231,60 @@ public struct ShortcutPickerView: View {
                     }
 
                     if let target = target, !shortcutSettings.isDefault(for: target) {
-                        Divider()
+                        Divider().opacity(0.75)
                         Button {
-                            withAnimation {
+                            withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion)) {
                                 shortcutSettings.resetToDefault(for: target)
                                 preset = shortcutSettings.defaultPresetId(for: target)
                                 shortcut = shortcutSettings.defaultShortcut(for: target)
                             }
                         } label: {
-                            Label(L10n("shortcut.resetToDefault"), systemImage: "arrow.counterclockwise")
+                            SKeyIconLabel(L10n("shortcut.resetToDefault"), icon: "arrow.counterclockwise")
                         }
                     }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.secondary)
-                        .frame(width: 24, height: 26)
-                        .background(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color(NSColor.controlBackgroundColor).opacity(0.4))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .stroke(Color(NSColor.separatorColor).opacity(0.4), lineWidth: 0.8)
-                        )
+                    Image(skeyIcon: "ellipsis.circle", size: 16)
+                        .foregroundColor(.primary.opacity(0.75))
+                        .frame(width: 30, height: 30)
+                        .skeyField()
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
                 .fixedSize()
                 .help(L10n("shortcut.presets"))
 
                 // 3. Quick Reset Button (Visible when customized away from default)
                 if let target = target, !shortcutSettings.isDefault(for: target) {
                     Button {
-                        withAnimation {
+                        withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion)) {
                             shortcutSettings.resetToDefault(for: target)
                             preset = shortcutSettings.defaultPresetId(for: target)
                             shortcut = shortcutSettings.defaultShortcut(for: target)
                         }
                     } label: {
-                        Image(systemName: "arrow.counterclockwise")
-                            .font(.system(size: 11, weight: .semibold))
+                        Image(skeyIcon: "arrow.counterclockwise", size: 16)
                             .foregroundColor(.secondary)
-                            .frame(width: 22, height: 26)
+                            .frame(width: 30, height: 30)
                     }
                     .buttonStyle(.plain)
                     .help(L10n("shortcut.resetToDefault"))
-                    .transition(.opacity.combined(with: .scale))
+                    .transition(.opacity)
                 }
             }
 
             // Conflict Warning Badge
             if let conflict = conflictTarget {
                 HStack(spacing: 4) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 10))
+                    Image(skeyIcon: "exclamationmark.triangle.fill", size: 16)
                         .foregroundColor(.orange)
 
                     Text(String(format: L10n("shortcut.conflictWarning"), conflict.displayName))
-                        .font(.system(size: 10, weight: .medium, design: .rounded))
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
                         .foregroundColor(.orange)
                 }
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
                 .background(Color.orange.opacity(0.12))
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .transition(.opacity.combined(with: .move(edge: .top)))

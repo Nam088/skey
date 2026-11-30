@@ -9,7 +9,8 @@ public struct SearchRanking: Sendable {
     public func rank(
         _ items: [ClipboardItem],
         matchingNormalized normalizedQuery: String,
-        original: String
+        original: String,
+        fuzzy: Bool = true
     ) -> [ClipboardItem] {
         guard !normalizedQuery.isEmpty else { return items }
 
@@ -20,7 +21,8 @@ public struct SearchRanking: Sendable {
                 guard let score = Self.score(
                     normalizedHaystack: item.normalizedSearchText,
                     exactQuery: exactLower,
-                    normalizedQuery: normalizedQuery
+                    normalizedQuery: normalizedQuery,
+                    fuzzy: fuzzy
                 ) else { return nil }
                 return (item, score)
             }
@@ -31,7 +33,8 @@ public struct SearchRanking: Sendable {
     private static func score(
         normalizedHaystack: String,
         exactQuery: String,
-        normalizedQuery: String
+        normalizedQuery: String,
+        fuzzy: Bool
     ) -> Int? {
         // 1. Exact case substring match — highest priority
         if let range = normalizedHaystack.range(of: exactQuery) {
@@ -45,8 +48,8 @@ public struct SearchRanking: Sendable {
             return 1_000_000 - position
         }
 
-        // 3. Subsequence match — lowest rank but still a match
-        if isSubsequence(normalizedQuery, of: normalizedHaystack) {
+        // 3. Subsequence match — lowest rank but still a match (Fuzzy mode only)
+        if fuzzy, isSubsequence(normalizedQuery, of: normalizedHaystack) {
             return 0
         }
 

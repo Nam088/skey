@@ -16,7 +16,9 @@ public final class ClipboardHistoryPopupController: NSObject {
     private var localMonitor: Any?
     private var globalMonitor: Any?
     private var flagsMonitor: Any?
+    private var previewHoverTask: Task<Void, Never>?
     private var isClosing = false
+    private var isCycling = false
 
     public init(
         store: ClipboardStore,
@@ -61,7 +63,6 @@ public final class ClipboardHistoryPopupController: NSObject {
             onClose: { [weak self] in self?.close() }
         )
         p.contentView = NSHostingView(rootView: rootView)
-        p.contentView?.layer?.cornerRadius = 10
         self.panel = p
 
         self.previewPopover = ClipboardPreviewPopover()
@@ -72,6 +73,19 @@ public final class ClipboardHistoryPopupController: NSObject {
                 self?.updatePreviewPanelVisibility()
             }
             .store(in: &cancellables)
+    }
+
+    public func handleShortcutTrigger(relativeTo button: NSStatusBarButton? = nil) {
+        guard AppSettings.shared.clipboard.cycleModeEnabled else {
+            toggle(relativeTo: button)
+            return
+        }
+        isCycling = true
+        if let panel, panel.isVisible {
+            viewModel?.moveSelection(by: 1)
+        } else {
+            show(relativeTo: button)
+        }
     }
 
     public func toggle(relativeTo button: NSStatusBarButton? = nil) {
@@ -85,6 +99,7 @@ public final class ClipboardHistoryPopupController: NSObject {
     public func close() {
         guard !isClosing else { return }
         isClosing = true
+        isCycling = false
         if let localMonitor {
             NSEvent.removeMonitor(localMonitor)
             self.localMonitor = nil
@@ -97,6 +112,7 @@ public final class ClipboardHistoryPopupController: NSObject {
             NSEvent.removeMonitor(flagsMonitor)
             self.flagsMonitor = nil
         }
+        stopTrackingHoverPreview()
         previewPopover?.close()
         panel?.orderOut(nil)
         viewModel?.searchQuery = ""
@@ -174,9 +190,53 @@ public final class ClipboardHistoryPopupController: NSObject {
                 preferredEdge: preferredEdge,
                 onClose: { [weak self] in self?.close() }
             )
+            if viewModel.isPreviewOpenedByHover {
+                trackHoverPreview()
+            } else {
+                stopTrackingHoverPreview()
+            }
         } else {
+            stopTrackingHoverPreview()
             previewPopover.close()
         }
+    }
+
+    private func trackHoverPreview() {
+        guard previewHoverTask == nil else { return }
+        previewHoverTask = Task { @MainActor [weak self] in
+            var pointerLeftAt: ContinuousClock.Instant?
+
+            while !Task.isCancelled {
+                guard let controller = self, let panel = controller.panel, panel.isVisible,
+                      let viewModel = controller.viewModel, viewModel.isPreviewOpen,
+                      viewModel.isPreviewOpenedByHover else {
+                    self?.stopTrackingHoverPreview()
+                    return
+                }
+
+                let pointer = NSEvent.mouseLocation
+                let previewWindow = controller.previewPopover?.window
+                let overPreview = previewWindow.map { $0.isVisible && $0.frame.contains(pointer) } ?? false
+                if panel.frame.contains(pointer) || overPreview || NSEvent.pressedMouseButtons != 0 {
+                    pointerLeftAt = nil
+                } else if let pointerLeftAt {
+                    if pointerLeftAt.duration(to: .now) >= .milliseconds(350) {
+                        viewModel.dismissHoverPreview()
+                        controller.stopTrackingHoverPreview()
+                        return
+                    }
+                } else {
+                    pointerLeftAt = .now
+                }
+
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+    }
+
+    private func stopTrackingHoverPreview() {
+        previewHoverTask?.cancel()
+        previewHoverTask = nil
     }
 
     private func computeOrigin(size: NSSize, button: NSStatusBarButton?) -> NSPoint {
@@ -221,7 +281,7 @@ public final class ClipboardHistoryPopupController: NSObject {
             guard let self, let panel = self.panel else { return event }
 
             if event.type == .leftMouseDown || event.type == .rightMouseDown {
-                if event.window != panel && event.window != self.previewPopover?.panel && event.window?.className.contains("Popover") != true {
+                if event.window != panel && event.window != self.previewPopover?.window && event.window?.className.contains("Popover") != true {
                     self.close()
                 }
                 return event
@@ -236,7 +296,16 @@ public final class ClipboardHistoryPopupController: NSObject {
         }
 
         flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
-            self?.viewModel?.currentModifierFlags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            guard let self else { return event }
+            self.viewModel?.currentModifierFlags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            if self.isCycling {
+                let targetMods = AppSettings.shared.shortcuts.clipboardShortcut.modifiers
+                let currentMods = ShortcutModifiers(nsFlags: event.modifierFlags)
+                if currentMods.isDisjoint(with: targetMods) {
+                    self.isCycling = false
+                    self.viewModel?.confirmSelection()
+                }
+            }
             return event
         }
 
@@ -263,7 +332,7 @@ public final class ClipboardHistoryPopupController: NSObject {
 
         if viewModel.showClearConfirmation || viewModel.showClearAllConfirmation {
             if keyCode == 53 { // Escape
-                withAnimation(.easeInOut(duration: 0.15)) {
+                withAnimation(SKeyTheme.motion(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, duration: 0.15)) {
                     viewModel.showClearConfirmation = false
                     viewModel.showClearAllConfirmation = false
                 }
@@ -271,7 +340,7 @@ public final class ClipboardHistoryPopupController: NSObject {
             }
             if keyCode == 36 || keyCode == 76 { // Return / Enter
                 let isClearAll = viewModel.showClearAllConfirmation
-                withAnimation(.easeInOut(duration: 0.15)) {
+                withAnimation(SKeyTheme.motion(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, duration: 0.15)) {
                     viewModel.showClearConfirmation = false
                     viewModel.showClearAllConfirmation = false
                 }
@@ -337,6 +406,14 @@ public final class ClipboardHistoryPopupController: NSObject {
 
         case 32 where flags == [.control]: // ⌃U
             viewModel.clearSearchField()
+            return true
+
+        case 45 where flags == [.control], 38 where flags == [.control]: // ⌃N, ⌃J
+            viewModel.moveSelection(by: 1)
+            return true
+
+        case 35 where flags == [.control], 40 where flags == [.control]: // ⌃P, ⌃K
+            viewModel.moveSelection(by: -1)
             return true
 
         case 35 where flags == [.option]: // ⌥P

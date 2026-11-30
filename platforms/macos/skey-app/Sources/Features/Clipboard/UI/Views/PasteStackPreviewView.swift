@@ -12,32 +12,34 @@ public struct PasteStackPreviewView: View {
 
     public var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 6) {
+            LazyVStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { pair in
-                    HStack(alignment: .top, spacing: 6) {
+                    HStack(alignment: .top, spacing: 8) {
                         Text("\(pair.offset + 1)")
-                            .font(.caption)
+                            .font(.system(size: 11, weight: .semibold))
+                            .monospacedDigit()
                             .frame(minWidth: 16, alignment: .center)
-                            .padding(3)
-                            .background(Color.secondary.opacity(0.8), in: Capsule())
-                            .foregroundStyle(Color.white)
+                            .padding(4)
+                            .background(Color.primary.opacity(0.08), in: Capsule())
+                            .foregroundStyle(Color.primary)
 
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(pair.element.previewText)
-                                .font(.callout)
+                                .font(.system(size: 12))
                                 .lineLimit(3)
 
                             Text(ByteCountFormatter.string(fromByteCount: Int64(pair.element.payloadSizeBytes), countStyle: .file))
-                                .font(.caption2)
+                                .font(.system(size: 11))
+                                .monospacedDigit()
                                 .foregroundStyle(Color(nsColor: .tertiaryLabelColor))
                         }
                     }
-                    .padding(6)
+                    .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 5).fill(Color(nsColor: .controlBackgroundColor).opacity(0.5)))
+                    .skeyCard()
                 }
             }
-            .padding(.top, 2)
+            .padding(.top, 4)
         }
     }
 }

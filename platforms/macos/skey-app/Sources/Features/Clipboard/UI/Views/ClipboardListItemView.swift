@@ -17,6 +17,7 @@ public struct ClipboardListItemView: View, Equatable {
     public var imageThumbnailHeight: CGFloat = 40
 
     public let onHoverSelect: (UUID, Bool) -> Void
+    public let onToggleStack: () -> Void
     public let onTogglePin: () -> Void
     public let onDelete: () -> Void
     public let onTap: () -> Void
@@ -38,7 +39,10 @@ public struct ClipboardListItemView: View, Equatable {
     }
 
     public var body: some View {
-        HStack(spacing: 6) {
+        let selectionShape = selectionAppearance.shape(cornerRadius: ClipboardPopupUI.cornerRadius)
+        let stackBorder = !isSelected && stackPosition != nil ? Color.primary.opacity(0.10) : .clear
+
+        return HStack(spacing: 8) {
             // Leading: App Icon
             if showApplicationIcons, let appIcon {
                 Image(nsImage: appIcon)
@@ -46,7 +50,7 @@ public struct ClipboardListItemView: View, Equatable {
                     .aspectRatio(contentMode: .fit)
                     .frame(width: 16, height: 16)
                     .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-                    .padding(.leading, 6)
+                    .padding(.leading, 8)
             } else {
                 Spacer()
                     .frame(width: 6)
@@ -64,12 +68,12 @@ public struct ClipboardListItemView: View, Equatable {
         .padding(.vertical, item.contentType == .image ? 4 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(isSelected ? Color.white : Color.primary)
-        .background(
-            isSelected
-                ? Color.accentColor.opacity(0.85)
-                : (isHovered ? Color(nsColor: .quaternaryLabelColor).opacity(0.4) : Color.white.opacity(0.001))
-        )
-        .clipShape(selectionAppearance.shape(cornerRadius: ClipboardPopupUI.cornerRadius))
+        .background(rowBackground)
+        .clipShape(selectionShape)
+        .overlay {
+            selectionShape.stroke(stackBorder, lineWidth: 0.5)
+                .allowsHitTesting(false)
+        }
         .contentShape(Rectangle())
         .onHover { hovering in
             isHovered = hovering
@@ -100,7 +104,7 @@ public struct ClipboardListItemView: View, Equatable {
                     )
                     .shadow(color: Color.black.opacity(0.06), radius: 1.5, x: 0, y: 1)
             } else {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     ProgressView()
                         .controlSize(.mini)
                     Text(attributedTitle)
@@ -109,14 +113,22 @@ public struct ClipboardListItemView: View, Equatable {
                 }
             }
         } else {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 leadingAccessoryView
 
-                Text(attributedTitle)
-                    .font(.system(size: 12.5))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .padding(.trailing, 4)
+                if AppSettings.shared.clipboard.showInvisibleCharacters {
+                    Text(ClipboardStore.formatInvisibleCharacters(item.textContent ?? item.previewText))
+                        .font(.system(size: 13))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .padding(.trailing, 4)
+                } else {
+                    Text(attributedTitle)
+                        .font(.system(size: 13))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .padding(.trailing, 4)
+                }
             }
         }
     }
@@ -130,73 +142,89 @@ public struct ClipboardListItemView: View, Equatable {
                 .resizable()
                 .frame(width: 12, height: 12)
                 .clipShape(Circle())
-                .overlay(Circle().stroke(Color.primary.opacity(0.15), lineWidth: 0.5))
+                .overlay(Circle().stroke(Color.primary.opacity(0.15), lineWidth: 1))
         } else if item.contentType == .fileReference {
-            Image(systemName: "doc.fill")
-                .font(.system(size: 11))
+            Image(skeyIcon: "doc.fill", size: 16)
                 .foregroundStyle(isSelected ? Color.white.opacity(0.8) : Color.secondary)
         } else if isLink(item.textContent) {
-            Image(systemName: "link")
-                .font(.system(size: 11))
+            Image(skeyIcon: "link", size: 16)
                 .foregroundStyle(isSelected ? Color.white.opacity(0.8) : Color.accentColor)
         }
+    }
+
+    private var rowBackground: Color {
+        if isSelected { return SKeyTheme.accent }
+        if stackPosition != nil { return Color.primary.opacity(0.045) }
+        return isHovered ? Color(nsColor: .quaternaryLabelColor).opacity(0.4) : Color.white.opacity(0.001)
     }
 
     // MARK: - Trailing Accessories
 
     @ViewBuilder
     private var trailingAccessoriesView: some View {
-        HStack(spacing: 5) {
-            // Multi-item Paste Stack position pill
+        HStack(spacing: 4) {
+            // Multi-item Paste Stack position badge
             if let stackPosition {
                 Text("\(stackPosition)")
-                    .font(.system(size: 10, weight: .bold))
-                    .frame(minWidth: 14, minHeight: 14)
-                    .padding(.horizontal, 3)
-                    .background(Color.white.opacity(isSelected ? 0.35 : 0.2), in: Capsule())
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .frame(minWidth: 18, minHeight: 18)
+                    .padding(.horizontal, 4)
+                    .background(
+                        isSelected ? Color.white.opacity(0.28) : Color.primary.opacity(0.08),
+                        in: RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    )
                     .foregroundStyle(isSelected ? Color.white : Color.primary)
             }
 
             // Copy Count Badge
             if item.copyCount > 1 {
                 Text("×\(item.copyCount)")
-                    .font(.system(size: 9.5, weight: .medium, design: .monospaced))
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 1)
-                    .background(Color.secondary.opacity(isSelected ? 0.3 : 0.15), in: Capsule())
-                    .foregroundStyle(isSelected ? Color.white.opacity(0.9) : Color.secondary)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(isSelected ? Color.white.opacity(0.85) : Color.secondary)
             }
 
-            // Quick Pin / Delete Action Buttons
+            // Quick Multi-Select / Pin / Delete Action Buttons
             if isHovered {
-                HStack(spacing: 2) {
+                HStack(spacing: 4) {
+                    Button(action: onToggleStack) {
+                        Image(skeyIcon: stackPosition != nil ? "checkmark.circle.fill" : "checkmark.circle", size: 16)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(
+                                isSelected
+                                    ? Color.white
+                                    : (stackPosition != nil ? SKeyTheme.accent : Color.primary.opacity(0.75))
+                            )
+                            .frame(width: 22, height: 22)
+                    }
+                    .buttonStyle(.plain)
+
                     Button(action: onTogglePin) {
-                        Image(systemName: item.isPinned ? "pin.fill" : "pin")
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(item.isPinned ? Color.orange : (isSelected ? Color.white : Color.secondary))
-                            .frame(width: 18, height: 18)
+                        Image(skeyIcon: item.isPinned ? "pin.fill" : "pin", size: 16)
+                            .foregroundStyle(item.isPinned ? (isSelected ? Color.white : SKeyTheme.accent) : (isSelected ? Color.white : Color.primary.opacity(0.75)))
+                            .frame(width: 22, height: 22)
                     }
                     .buttonStyle(.plain)
 
                     Button(action: onDelete) {
-                        Image(systemName: "trash")
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(isSelected ? Color.white.opacity(0.85) : Color.red.opacity(0.85))
-                            .frame(width: 18, height: 18)
+                        Image(skeyIcon: "trash", size: 16)
+                            .foregroundStyle(isSelected ? Color.white : Color.red.opacity(0.85))
+                            .frame(width: 22, height: 22)
                     }
                     .buttonStyle(.plain)
                 }
                 .transition(.opacity)
             } else if item.isPinned {
-                Image(systemName: "pin.fill")
-                    .font(.system(size: 10))
-                    .foregroundStyle(isSelected ? Color.white : Color.orange.opacity(0.9))
+                Image(skeyIcon: "pin.fill", size: 16)
+                    .foregroundStyle(isSelected ? Color.white : SKeyTheme.accent)
             }
 
             // Number Shortcut Badge (⌘1 ... ⌘9)
             if index < 9 {
                 Text("⌘\(index + 1)")
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
                     .foregroundStyle(isSelected ? Color.white.opacity(0.85) : Color.secondary.opacity(0.7))
             }
         }

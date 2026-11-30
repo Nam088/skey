@@ -61,7 +61,8 @@ public final class KeyboardSettings: NSObject, SettingsModule {
         for key in [
             Keys.isVietnamese, Keys.inputMethod, Keys.charset, Keys.spellCheck, Keys.freeMarking,
             Keys.modernStyle, Keys.quickTelex, Keys.quickStartConsonant, Keys.quickEndConsonant,
-            Keys.upperCaseFirstChar, Keys.swallowedKeyRestore, Keys.allowConsonantZFWJ, Keys.smartAppSwitch,
+            Keys.upperCaseFirstChar, Keys.swallowedKeyRestore, Keys.allowConsonantZFWJ,
+            Keys.smartCoderMode, Keys.smartAppSwitch,
             Keys.appExclusionEnabled, Keys.excludedApps
         ] {
             storage.removeObject(forKey: key)

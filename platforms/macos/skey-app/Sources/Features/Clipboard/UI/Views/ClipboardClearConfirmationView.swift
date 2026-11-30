@@ -6,6 +6,7 @@ import SwiftUI
 public struct ClipboardClearConfirmationView: View {
     @ObservedObject public var viewModel: ClipboardHistoryViewModel
     public let isClearAll: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(viewModel: ClipboardHistoryViewModel, isClearAll: Bool) {
         self.viewModel = viewModel
@@ -17,16 +18,14 @@ public struct ClipboardClearConfirmationView: View {
             Color.black.opacity(0.3)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .onTapGesture {
-                    withAnimation(.easeInOut(duration: 0.15)) {
+                    withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion, duration: 0.15)) {
                         viewModel.showClearConfirmation = false
                         viewModel.showClearAllConfirmation = false
                     }
                 }
 
             VStack(spacing: 12) {
-                Image(systemName: isClearAll ? "trash.circle.fill" : "trash.circle")
-                    .font(.system(size: 30))
-                    .foregroundColor(.red)
+                SKeyIconBadge("trash", color: .red.opacity(0.85), size: 40, iconSize: 22)
 
                 Text(isClearAll ? L10n(.clipboardClearAllConfirmMessage) : L10n(.clipboardClearConfirmMessage))
                     .font(.system(size: 13, weight: .medium))
@@ -45,9 +44,9 @@ public struct ClipboardClearConfirmationView: View {
                 }
                 .toggleStyle(.checkbox)
 
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     Button(action: {
-                        withAnimation(.easeInOut(duration: 0.15)) {
+                        withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion, duration: 0.15)) {
                             viewModel.showClearConfirmation = false
                             viewModel.showClearAllConfirmation = false
                         }
@@ -56,11 +55,10 @@ public struct ClipboardClearConfirmationView: View {
                             .font(.system(size: 12, weight: .medium))
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(SKeyButtonStyle(.secondary, fullWidth: true))
 
                     Button(action: {
-                        withAnimation(.easeInOut(duration: 0.15)) {
+                        withAnimation(SKeyTheme.motion(reduceMotion: reduceMotion, duration: 0.15)) {
                             viewModel.showClearConfirmation = false
                             viewModel.showClearAllConfirmation = false
                         }
@@ -74,26 +72,16 @@ public struct ClipboardClearConfirmationView: View {
                     }) {
                         Text(isClearAll ? L10n(.clipboardClearAllConfirm) : L10n(.clipboardClearConfirm))
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(.white)
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
-                    .controlSize(.small)
+                    .buttonStyle(SKeyButtonStyle(.destructive, fullWidth: true))
                 }
             }
             .padding(16)
             .frame(width: 250)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color(nsColor: .windowBackgroundColor))
-                    .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(Color(nsColor: .separatorColor).opacity(0.35), lineWidth: 0.5)
-            )
+            .skeyCard()
+            .shadow(color: .black.opacity(0.3), radius: 12, x: 0, y: 4)
         }
-        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+        .transition(.opacity)
     }
 }

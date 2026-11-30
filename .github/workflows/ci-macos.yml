@@ -68,6 +68,10 @@ jobs:
           mkdir -p SKey.app/Contents/MacOS
           mkdir -p SKey.app/Contents/Resources
           cp Resources/Info.plist SKey.app/Contents/
+          if [ -d Resources/vi.lproj ]; then cp -R Resources/vi.lproj SKey.app/Contents/Resources/; fi
+          if [ -d Resources/en.lproj ]; then cp -R Resources/en.lproj SKey.app/Contents/Resources/; fi
+          if [ -f Resources/Localizable.xcstrings ]; then cp Resources/Localizable.xcstrings SKey.app/Contents/Resources/; fi
+          if [ -f Resources/AppIcon.icns ]; then cp Resources/AppIcon.icns SKey.app/Contents/Resources/; fi
 
           SWIFT_FILES=($(find Sources -name "*.swift"))
           swiftc -O -wmo \
@@ -81,6 +85,10 @@ jobs:
             -framework Carbon \
             -framework SwiftUI \
             -framework CryptoKit \
+            -framework Vision \
+            -framework NaturalLanguage \
+            -framework ImageIO \
+            -Xlinker -weak_framework -Xlinker Translation \
             -lsqlite3 \
             -o SKey.app/Contents/MacOS/SKey
 

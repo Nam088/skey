@@ -18,51 +18,50 @@ public struct AboutSettingsTab: View {
     public init() {}
 
     public var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                VStack(spacing: 12) {
-                    SKeyLogoView(size: 64)
+        VStack(spacing: 20) {
+            VStack(spacing: 12) {
+                SKeyLogoView(size: 64)
 
-                    Text(L10n("about.title"))
-                        .font(.system(size: 22, weight: .bold))
+                Text(L10n("about.title"))
+                    .font(.system(size: 20, weight: .semibold))
 
-                    Text(String(format: L10n("about.version"), updater.currentVersion))
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
+                Text(String(format: L10n("about.version"), updater.currentVersion))
+                    .font(.system(size: 12))
+                    .monospacedDigit()
+                    .foregroundColor(.secondary)
 
-                    Text(L10n("about.description"))
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 30)
-                }
-                .padding(.top, 8)
-
-                SettingsGroup {
-                    SettingsRow(title: L10n("about.author"), showDivider: true) {
-                        Text("Nam088")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(.secondary)
-                    }
-
-                    SettingsRow(title: L10n("about.opensource"), showDivider: true) {
-                        Button("GitHub") {
-                            if let url = URL(string: "https://github.com/Nam088/skey") {
-                                NSWorkspace.shared.open(url)
-                            }
-                        }
-                        .buttonStyle(.bordered)
-                    }
-
-                    // In-App Update Row
-                    updateRow
-                }
-                .frame(maxWidth: 440)
+                Text(L10n("about.description"))
+                    .font(.system(size: 12))
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 4)
-            .padding(.bottom, 24)
+            .padding(.top, 8)
+
+            SettingsGroup {
+                SettingsRow(title: L10n("about.author"), showDivider: true) {
+                    Text("Nam088")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(.secondary)
+                }
+
+                SettingsRow(title: L10n("about.opensource"), showDivider: true) {
+                    Button("GitHub") {
+                        if let url = URL(string: "https://github.com/Nam088/skey") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                    .buttonStyle(SKeyButtonStyle(.secondary))
+                }
+
+                // In-App Update Row
+                updateRow
+            }
+            .frame(maxWidth: 440)
         }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 4)
+        .padding(.bottom, 24)
     }
 
     // MARK: - Update Row & Interactive States
@@ -79,7 +78,7 @@ public struct AboutSettingsTab: View {
                 Button(L10n("about.checkUpdateBtn")) {
                     updater.checkForUpdates(isManual: true)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(SKeyButtonStyle(.secondary))
             }
 
         case .checking:
@@ -100,40 +99,38 @@ public struct AboutSettingsTab: View {
                 Button {
                     updater.checkForUpdates(isManual: true)
                 } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 12))
+                    Image(skeyIcon: "arrow.clockwise", size: 16)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(SKeyButtonStyle(.secondary))
                 .help(L10n("about.checkUpdateBtn"))
             }
 
         case .updateAvailable(let version, _, let htmlUrl, let downloadUrl):
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
-                    Image(systemName: "arrow.down.circle.fill")
-                        .font(.system(size: 16))
-                        .foregroundColor(.blue)
+                    Image(skeyIcon: "arrow.down.circle.fill", size: 18)
+                        .foregroundColor(SKeyTheme.accent)
 
                     Text(String(format: L10n("about.checkUpdateAvailable"), version))
                         .font(.system(size: 13, weight: .semibold))
+                        .monospacedDigit()
                         .foregroundColor(.primary)
 
                     Spacer()
                 }
 
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     if let downloadUrl = downloadUrl {
                         Button(L10n("about.checkUpdateActionUpdate")) {
                             updater.startUpdate(downloadUrl: downloadUrl)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
+                        .buttonStyle(SKeyButtonStyle(.primary))
                     }
 
                     Button(L10n("about.checkUpdateActionView")) {
                         NSWorkspace.shared.open(htmlUrl)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SKeyButtonStyle(.secondary))
                     .controlSize(.small)
                 }
             }
@@ -141,10 +138,11 @@ public struct AboutSettingsTab: View {
             .padding(.vertical, 12)
 
         case .downloading(let progress):
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text(String(format: L10n("about.checkUpdateDownloading"), Int(progress * 100)))
                         .font(.system(size: 12, weight: .medium))
+                        .monospacedDigit()
                     Spacer()
                 }
 
@@ -155,7 +153,7 @@ public struct AboutSettingsTab: View {
             .padding(.vertical, 12)
 
         case .extracting:
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 ProgressView()
                     .controlSize(.small)
                 Text(L10n("about.checkUpdateExtracting"))
@@ -166,7 +164,7 @@ public struct AboutSettingsTab: View {
             .padding(.vertical, 12)
 
         case .readyToRestart:
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 ProgressView()
                     .controlSize(.small)
                 Text(L10n("about.checkUpdateRestarting"))
@@ -177,10 +175,9 @@ public struct AboutSettingsTab: View {
             .padding(.vertical, 12)
 
         case .error(let message):
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 14))
+                    Image(skeyIcon: "exclamationmark.triangle.fill", size: 17)
                         .foregroundColor(.orange)
 
                     Text(String(format: L10n("about.checkUpdateError"), message))
@@ -192,12 +189,12 @@ public struct AboutSettingsTab: View {
                     Button(L10n("about.checkUpdateBtn")) {
                         updater.checkForUpdates(isManual: true)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SKeyButtonStyle(.secondary))
                     .controlSize(.small)
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding(.vertical, 12)
         }
     }
 

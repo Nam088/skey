@@ -72,16 +72,32 @@
 "preview.shortcut.pin" = "Pin / Unpin";
 "preview.shortcut.delete" = "Delete this item";
 "preview.stats" = "%d words • %d chars";
+"preview.action.openLarge" = "Open Larger";
+"preview.action.ocrRead" = "Read text";
+"preview.action.ocrShowImage" = "View image";
+"preview.action.ocrReading" = "Reading text…";
+"preview.action.ocrSelectOnImage" = "Select on Image";
+"preview.action.ocrShowText" = "View text";
+"preview.action.ocrCopySelection" = "Copy selection";
+"preview.action.ocrSelectHint" = "Click a line or drag between letters to select text";
+"preview.action.ocrFailed" = "Could not read this image";
+"preview.action.copyOCR" = "Copy OCR Text";
+"preview.action.ocrCopied" = "Text Copied";
+"preview.action.ocrEmpty" = "No Text Found";
 
 /* Permissions & Tools */
 "permissions.menu.title" = "System Permissions (Required)";
 "permissions.action.input_monitoring" = "Input Monitoring Settings";
 "permissions.action.accessibility" = "Accessibility Settings";
+"permissions.status.granted" = "Granted";
+"permissions.status.required" = "Permission Required";
 
 "tools.menu.title" = "Tools";
 "tools.action.cleaner" = "Keyboard Cleaner";
 "tools.action.open_log" = "View Logs";
 "tools.action.clear_log" = "Clear Logs";
+"tools.action.refreshEngine" = "Refresh Input Engine";
+"status.secureInputActive" = "Secure Input is active (Vietnamese typing paused)";
 
 /* Screen & Keyboard Cleaner */
 "cleaner.title" = "Screen & Keyboard Cleaner";
@@ -303,6 +319,8 @@
 "clipboard.option.autoPasteDesc" = "Automatically send ⌘V to previous active application";
 "clipboard.option.plainText" = "Paste as Plain Text";
 "clipboard.option.plainTextDesc" = "Strip rich text formatting when pressing ⇧Enter";
+"clipboard.option.cycleMode" = "Cycle Mode";
+"clipboard.option.cycleModeDesc" = "Hold modifiers and tap shortcut repeatedly to cycle history, release to paste";
 "clipboard.section.dataTypes" = "Captured Data Types";
 "clipboard.option.saveText" = "Save Text";
 "clipboard.option.saveTextDesc" = "Save plain text and rich text format (RTF)";
@@ -332,11 +350,27 @@
 "clipboard.option.appIconsDesc" = "Display source application icon on history rows";
 "clipboard.option.colorSwatch" = "Show Hex Color Swatches";
 "clipboard.option.colorSwatchDesc" = "Render color swatch preview for hex color codes";
+"clipboard.option.showInvisibles" = "Show Invisible Characters";
+"clipboard.option.showInvisiblesDesc" = "Display newlines (⏎), tabs (⇥), and leading/trailing spaces";
+"clipboard.storage.diskUsage" = "Disk Storage Usage";
 "clipboard.section.pinsTitle" = "Pinned Items";
 "clipboard.pins.headline" = "Quickly Manage Pinned Items";
 "clipboard.pins.desc" = "You can pin or unpin any item using shortcut ⌥P or right-click menu.";
+"clipboard.pins.empty" = "No pinned items yet";
+"clipboard.pins.unpin" = "Unpin";
+"clipboard.pins.edit" = "Edit";
+"clipboard.pins.save" = "Save";
+"clipboard.menu.pause" = "Pause Clipboard History";
+"clipboard.menu.resume" = "Resume Clipboard History";
+"clipboard.menu.ignoreNext" = "Ignore Next Copy";
 "clipboard.section.privacy" = "Auto Exclude Password Managers";
 "clipboard.status.protected" = "Protected";
+"clipboard.privacy.customApps" = "Additional Excluded Apps";
+"clipboard.privacy.bundlePlaceholder" = "e.g. com.example.app";
+"clipboard.privacy.regexTitle" = "Ignored Regex Patterns";
+"clipboard.privacy.regexPlaceholder" = "e.g. ^sk-[a-zA-Z0-9]+$";
+"clipboard.privacy.invalidRegex" = "Invalid regular expression";
+"clipboard.privacy.add" = "Add";
 
 /* Settings: Macro / Snippets */
 "macro.section.add" = "Add New Snippet";
@@ -432,6 +466,7 @@
 "macro.constant.tokenShort" = "Token";
 "macro.constant.copyTokenHelp" = "Copy token %@ to paste into snippets";
 "macro.constant.searchEmpty" = "No matching info found";
+"macro.constant.searchEmptyDesc" = "Try searching with a different keyword or clear the filter.";
 "macro.constant.emptyDescGeneral" = "Store reusable info like Email, Phone, Address to insert quickly into snippets.";
 "macro.constant.subtitle" = "Define reusable info to insert into any snippet";
 "macro.constant.tokenPrefix" = "Insert token: ";

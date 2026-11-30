@@ -20,10 +20,10 @@ public struct AISettingsTab: View {
     public init() {}
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             SubTabBar(items: subTabs, selectedTab: $navState.aiSubTab)
 
-            VStack(spacing: 14) {
+            VStack(spacing: 16) {
                 switch navState.aiSubTab {
                 case 0:
                     providerSection
@@ -35,7 +35,6 @@ public struct AISettingsTab: View {
                     EmptyView()
                 }
             }
-            .padding(.top, 2)
         }
     }
 
@@ -45,12 +44,13 @@ public struct AISettingsTab: View {
                 title: L10n("ai.option.service"),
                 subtitle: L10n("ai.option.serviceDesc")
             ) {
-                Picker("", selection: $translatorSettings.preferredEngine) {
-                    ForEach(TranslationEngineType.allCases) { engine in
-                        Text(engine.displayName).tag(engine)
-                    }
-                }
-                .frame(width: 150)
+                SKeyDropdown(
+                    selection: $translatorSettings.preferredEngine,
+                    options: TranslationEngineType.allCases.map {
+                        SKeyDropdownOption($0, title: $0.displayName)
+                    },
+                    width: 180
+                )
             }
 
             SettingsRow(
@@ -58,9 +58,8 @@ public struct AISettingsTab: View {
                 subtitle: L10n("ai.option.apiKeyDesc"),
                 showDivider: false
             ) {
-                SecureField("sk-...", text: apiKeyBinding)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 150)
+                SKeySecureField("sk-...", text: apiKeyBinding)
+                    .frame(width: 200)
             }
         }
     }
@@ -77,19 +76,17 @@ public struct AISettingsTab: View {
     private var promptsSection: some View {
         SettingsGroup(title: L10n("ai.section.prompts")) {
             VStack(spacing: 12) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 38))
-                    .foregroundColor(.pink)
+                SKeyIconBadge("text.bubble", color: SKeyTheme.accent, size: 32)
                 Text(L10n("ai.headline"))
                     .font(.system(size: 13, weight: .semibold))
                 Text(L10n("ai.headlineDesc"))
                     .font(.system(size: 12))
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 24)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 28)
+            .padding(.vertical, 24)
         }
     }
 

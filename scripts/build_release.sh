@@ -84,6 +84,10 @@ swiftc -O -wmo \
     -framework Carbon \
     -framework SwiftUI \
     -framework CryptoKit \
+    -framework Vision \
+    -framework NaturalLanguage \
+    -framework ImageIO \
+    -Xlinker -weak_framework -Xlinker Translation \
     -lsqlite3 \
     -o "$DIST_DIR/SKey_arm64"
 
@@ -99,6 +103,10 @@ swiftc -O -wmo \
     -framework Carbon \
     -framework SwiftUI \
     -framework CryptoKit \
+    -framework Vision \
+    -framework NaturalLanguage \
+    -framework ImageIO \
+    -Xlinker -weak_framework -Xlinker Translation \
     -lsqlite3 \
     -o "$DIST_DIR/SKey_x86_64"
 
