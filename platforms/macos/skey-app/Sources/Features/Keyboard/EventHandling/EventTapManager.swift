@@ -65,6 +65,9 @@ public final class EventTapManager {
     /// Dedicated unfair lock for isVietnamese — sub-microsecond latency, zero heap allocation.
     private var languageLock = os_unfair_lock()
     private var _isVietnamese: Bool = true
+    private var recoveryTimer: DispatchSourceTimer?
+    private var recoveryAttempts = 0
+    private let maxRecoveryAttempts = 30
 
     private init() {
         _isVietnamese = AppSettings.shared.keyboard.isVietnamese
@@ -73,12 +76,24 @@ public final class EventTapManager {
     // MARK: - Language
 
     public var isListening: Bool { eventTap != nil }
+    public var isTapEnabled: Bool {
+        guard let tap = eventTap else { return false }
+        return CGEvent.tapIsEnabled(tap: tap)
+    }
+    public var isSecureInputActive: Bool { IsSecureEventInputEnabled() }
     public func toggleLanguage() { isVietnamese.toggle() }
     public func setLanguage(vietnamese: Bool) { isVietnamese = vietnamese }
 
     // MARK: - Lifecycle
 
+    @discardableResult
+    public func restart() -> Bool {
+        stop()
+        return start()
+    }
+
     public func start() -> Bool {
+        cancelRecoveryTimer()
         guard eventTap == nil else { return true }
 
         let ax = AXIsProcessTrusted()
@@ -177,23 +192,66 @@ public final class EventTapManager {
             if let tap = eventTap {
                 CGEvent.tapEnable(tap: tap, enable: true)
             }
-            return Unmanaged.passRetained(event)
+            return Unmanaged.passUnretained(event)
         }
 
         if type == .tapDisabledByUserInput {
-            skeyLog("Event tap disabled by user input (permissions revoked)", category: .keyboard)
-            stop()
-            return Unmanaged.passRetained(event)
+            skeyLog("Event tap disabled by user input (Secure Input or permissions) - scheduling recovery", category: .keyboard)
+            DispatchQueue.main.async { [weak self] in
+                self?.stop()
+                self?.scheduleTapRecovery()
+            }
+            return Unmanaged.passUnretained(event)
         }
 
         // Delegate event evaluation to pipeline
         let result = pipeline.process(event: event, type: type)
         switch result {
         case .passThrough:
-            return .passRetained(event)
+            return .passUnretained(event)
         case .swallowed:
             return nil
         }
+    }
+
+    private func scheduleTapRecovery() {
+        guard recoveryTimer == nil else { return }
+        recoveryAttempts = 0
+
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + 2.0, repeating: 2.0)
+        timer.setEventHandler { [weak self] in
+            guard let self else { return }
+            if self.eventTap != nil {
+                self.cancelRecoveryTimer()
+                return
+            }
+            if IsSecureEventInputEnabled() {
+                self.recoveryAttempts += 1
+                if self.recoveryAttempts >= 150 {
+                    self.cancelRecoveryTimer()
+                }
+                return
+            }
+            if self.start() {
+                skeyLog("EventTap recovered automatically", category: .keyboard)
+                self.cancelRecoveryTimer()
+            } else {
+                self.recoveryAttempts += 1
+                if self.recoveryAttempts >= self.maxRecoveryAttempts {
+                    skeyLog("EventTap recovery reached max attempts", category: .keyboard)
+                    self.cancelRecoveryTimer()
+                }
+            }
+        }
+        recoveryTimer = timer
+        timer.resume()
+    }
+
+    private func cancelRecoveryTimer() {
+        recoveryTimer?.cancel()
+        recoveryTimer = nil
+        recoveryAttempts = 0
     }
 }
 

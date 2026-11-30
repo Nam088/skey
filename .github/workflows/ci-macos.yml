@@ -105,3 +105,10 @@ jobs:
         run: |
           test -f platforms/macos/skey-app/SKey.app/Contents/MacOS/SKey
           file platforms/macos/skey-app/SKey.app/Contents/MacOS/SKey
+
+      - name: Run macOS unit tests
+        run: |
+          cd core/skey-capi
+          cargo build --release
+          cd "${{ github.workspace }}/platforms/macos/skey-app"
+          swift test

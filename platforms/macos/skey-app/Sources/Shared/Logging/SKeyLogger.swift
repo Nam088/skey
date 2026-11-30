@@ -47,13 +47,13 @@ public final class SKeyLogger {
         // 1. Apple Unified OSLog (Zero allocation when inactive, visible in Console.app)
         switch level {
         case .debug:
-            osLogger.debug("[\(category.rawValue, privacy: .public)] \(message, privacy: .public)")
+            osLogger.debug("[\(category.rawValue, privacy: .public)] \(message, privacy: .private)")
         case .info:
-            osLogger.info("[\(category.rawValue, privacy: .public)] \(message, privacy: .public)")
+            osLogger.info("[\(category.rawValue, privacy: .public)] \(message, privacy: .private)")
         case .warning:
-            osLogger.warning("[\(category.rawValue, privacy: .public)] \(message, privacy: .public)")
+            osLogger.warning("[\(category.rawValue, privacy: .public)] \(message, privacy: .private)")
         case .error:
-            osLogger.error("[\(category.rawValue, privacy: .public)] \(message, privacy: .public)")
+            osLogger.error("[\(category.rawValue, privacy: .public)] \(message, privacy: .private)")
         }
 
         // 2. In-memory buffer for real-time UI streaming (Dev mode or Warnings/Errors)

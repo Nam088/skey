@@ -1,5 +1,12 @@
 // swift-tools-version: 5.9
+import Foundation
 import PackageDescription
+
+let packageDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+let bridgingHeader = packageDirectory.appendingPathComponent("Support/BridgingHeader.h").path
+let coreLibraryDirectory = packageDirectory
+    .appendingPathComponent("../../../core/target/release")
+    .standardizedFileURL.path
 
 let package = Package(
     name: "SKey",
@@ -13,11 +20,7 @@ let package = Package(
         .executable(name: "SKey", targets: ["SKey"])
     ],
     targets: [
-        .target(
-            name: "CSKey",
-            path: "Sources/CSKey",
-            publicHeadersPath: "include"
-        ),
+        .systemLibrary(name: "CSKey", path: "Sources/CSKey/include"),
         .executableTarget(
             name: "SKey",
             dependencies: ["CSKey"],
@@ -28,17 +31,14 @@ let package = Package(
             resources: [
                 .process("../Resources")
             ],
-            cSettings: [
-                .headerSearchPath("CSKey/include")
-            ],
             swiftSettings: [
                 .unsafeFlags([
-                    "-import-objc-header", "Support/BridgingHeader.h"
+                    "-import-objc-header", bridgingHeader
                 ])
             ],
             linkerSettings: [
                 .unsafeFlags([
-                    "-L../../../core/target/release",
+                    "-L", coreLibraryDirectory,
                     "-lskey",
                     "-Xlinker", "-weak_framework", "-Xlinker", "Translation"
                 ]),

@@ -117,15 +117,14 @@ public final class MacroEngine: @unchecked Sendable {
         }
 
         os_unfair_lock_lock(&lock)
-        defer {
-            currentWord.removeAll(keepingCapacity: true)
+        guard !currentWord.isEmpty else {
             os_unfair_lock_unlock(&lock)
+            return .unhandled
         }
-
-        guard !currentWord.isEmpty else { return .unhandled }
 
         let typedString = String(currentWord).precomposedStringWithCanonicalMapping
         let lookupKey = typedString.lowercased()
+        let backspaces = currentWord.count
 
         var rawReplacement: String? = macroMap[lookupKey]
 
@@ -141,11 +140,14 @@ public final class MacroEngine: @unchecked Sendable {
             }
         }
 
+        let currentConstants = constantMap
+        currentWord.removeAll(keepingCapacity: true)
+        os_unfair_lock_unlock(&lock)
+
         guard let rawReplacement = rawReplacement else {
             return .unhandled
         }
 
-        let backspaces = currentWord.count
         var transformedReplacement = rawReplacement
 
         // Auto-Caps handling
@@ -158,7 +160,6 @@ public final class MacroEngine: @unchecked Sendable {
         }
 
         // Dynamic variables resolution ({date}, {time}, {datetime}, {clipboard}, {$constants})
-        let currentConstants = constantMap
         transformedReplacement = resolveDynamicVariables(transformedReplacement, constants: currentConstants)
 
         let finalReplacement = transformedReplacement.hasSuffix(" ") ? transformedReplacement : (transformedReplacement + " ")
@@ -198,7 +199,13 @@ public final class MacroEngine: @unchecked Sendable {
         return resolveDynamicVariables(raw, constants: currentConstants)
     }
 
-    private func resolveDynamicVariables(_ text: String, constants: [String: String]) -> String {
+    private func resolveDynamicVariables(
+        _ text: String,
+        constants: [String: String],
+        depth: Int = 0,
+        visited: Set<String> = []
+    ) -> String {
+        guard depth < 5 else { return text }
         guard AppSettings.shared.macro.dynamicVariablesEnabled else { return text }
         guard text.contains("{") && text.contains("}") else { return text }
 
@@ -260,11 +267,13 @@ public final class MacroEngine: @unchecked Sendable {
         // 2. User-Defined Custom Constants: {$constant_name}
         // Zero lag: only scans if the string contains the special "{$" token prefix!
         if result.contains("{$") {
-            for (k, v) in constants {
+            for (k, v) in constants where !visited.contains(k) {
                 let token = "{$" + k + "}"
                 if result.range(of: token, options: .caseInsensitive) != nil {
                     // Constant values can recursively use dynamic variables
-                    let resolvedVal = resolveDynamicVariables(v, constants: constants)
+                    var nextVisited = visited
+                    nextVisited.insert(k)
+                    let resolvedVal = resolveDynamicVariables(v, constants: constants, depth: depth + 1, visited: nextVisited)
                     result = replaceCaseInsensitive(in: result, token: token, with: resolvedVal)
                 }
             }
@@ -275,8 +284,12 @@ public final class MacroEngine: @unchecked Sendable {
 
     private func replaceCaseInsensitive(in text: String, token: String, with replacement: String) -> String {
         var str = text
-        while let range = str.range(of: token, options: .caseInsensitive) {
+        var searchStart = str.startIndex
+        while searchStart < str.endIndex,
+              let range = str.range(of: token, options: .caseInsensitive, range: searchStart..<str.endIndex) {
+            let offset = str.distance(from: str.startIndex, to: range.lowerBound)
             str.replaceSubrange(range, with: replacement)
+            searchStart = str.index(str.startIndex, offsetBy: offset + replacement.count)
         }
         return str
     }

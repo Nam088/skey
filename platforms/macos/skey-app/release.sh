@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# release.sh — Build, package, and prepare SKey for GitHub Release + Homebrew Cask
+# release.sh — Local single-arch build & package helper for SKey.
+# Note: scripts/build_release.sh is the canonical Universal (arm64 + x86_64) release builder.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,8 +29,8 @@ echo "    SHA256 : $SHA256"
 echo "    Version: $VERSION"
 echo ""
 echo "==> Next steps:"
-echo "    1. Create GitHub Release v$VERSION at https://github.com/Nam088/skey/releases/new"
+echo "    1. Create GitHub Release mac-v$VERSION at https://github.com/Nam088/skey/releases/new"
 echo "    2. Upload: $ZIP_PATH"
 echo "    3. Update homebrew-skey Cask with:"
-echo "       url    \"https://github.com/Nam088/skey/releases/download/v$VERSION/$ZIP_NAME\""
+echo "       url    \"https://github.com/Nam088/skey/releases/download/mac-v$VERSION/$ZIP_NAME\""
 echo "       sha256 \"$SHA256\""

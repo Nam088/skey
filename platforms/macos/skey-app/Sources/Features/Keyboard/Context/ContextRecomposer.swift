@@ -29,8 +29,19 @@ public final class ContextRecomposer {
         "1","2","3","4","5","6","7","8","9","0","d","D","a","A","e","E","o","O","u","U"
     ]
 
+    private static let viqrTriggers: Set<Character> = [
+        "'","`","?","~",".","^","(","+", "-","d","D","a","A","e","E","o","O","u","U"
+    ]
+
     public static func isTriggerKey(_ char: Character, inputMethodRaw: Int32 = AppSettings.shared.keyboard.inputMethodRawValue) -> Bool {
-        inputMethodRaw == InputMethodType.vni.rawValue ? vniTriggers.contains(char) : telexTriggers.contains(char)
+        switch inputMethodRaw {
+        case InputMethodType.vni.rawValue:
+            return vniTriggers.contains(char)
+        case InputMethodType.viqr.rawValue:
+            return viqrTriggers.contains(char)
+        default:
+            return telexTriggers.contains(char)
+        }
     }
 
     private func isValidCandidate(_ word: String) -> Bool {
@@ -47,11 +58,16 @@ public final class ContextRecomposer {
               let word = reader.getPrecedingWord(),
               isValidCandidate(word) else { return false }
 
-        let keys = VietnameseDecomposer.decompose(word: word)
+        let kbSettings = AppSettings.shared.keyboard
+        let im = kbSettings.inputMethod
+        let keys = VietnameseDecomposer.decompose(word: word, inputMethod: im)
         guard !keys.isEmpty else { return false }
 
-        let im = AppSettings.shared.keyboard.inputMethod
         scratchEngine.setInputMethod(im)
+        scratchEngine.setModernStyle(kbSettings.modernStyle)
+        scratchEngine.setFreeMarking(kbSettings.freeMarking)
+        scratchEngine.setSpellCheck(kbSettings.spellCheck)
+        scratchEngine.setAllowConsonantZFWJ(kbSettings.allowConsonantZFWJ)
         scratchEngine.reset()
 
         var reconstructedWord = ""
@@ -87,12 +103,15 @@ public final class ContextRecomposer {
             KeyEventSender.shared.inject(backspaces: replaceCount, text: reconstructedWord)
         }
 
-        // Sync main engine with the newly formed word
+        // Sync main engine & macro word buffer with the newly formed word
         engine.reset()
-        let newKeys = VietnameseDecomposer.decompose(word: reconstructedWord)
+        let newKeys = VietnameseDecomposer.decompose(word: reconstructedWord, inputMethod: im)
         for k in newKeys { _ = engine.filter(character: k) }
+        MacroEngine.shared.recordTransform(backspaces: replaceCount, text: reconstructedWord)
 
-        skeyLog("Context recomposed: '\(word)' + '\(typedChar)' -> full='\(reconstructedWord)' (bs=\(replaceCount))", category: .keyboard)
+        #if DEBUG
+        SKeyLog.debug("Context recomposed: '\(word)' + '\(typedChar)' -> full='\(reconstructedWord)' (bs=\(replaceCount))", category: .keyboard)
+        #endif
         return true
     }
 }

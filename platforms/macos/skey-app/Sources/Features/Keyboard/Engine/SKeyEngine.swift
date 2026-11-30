@@ -21,6 +21,7 @@ public final class SKeyEngine {
     private var engine: OpaquePointer?
     /// Low-overhead 4-byte unfair lock (10-15x faster than NSLock, zero heap allocation)
     private var lock = os_unfair_lock()
+    private var currentCharset: Int32 = 12
 
     // MARK: - Lifecycle
 
@@ -49,6 +50,7 @@ public final class SKeyEngine {
                 autoNonVnRestore: 1
             )
             skey_engine_set_options(eng, &opt)
+            currentCharset = 12
             skey_engine_set_charset(eng, 12)  // XUTF8
             skey_engine_set_input_method_raw(eng, InputMethodType.telex.rawValue)
             skey_engine_set_swallowed_key_restore(eng, 1)
@@ -69,6 +71,7 @@ public final class SKeyEngine {
 
     public func setCharset(_ charset: Int32) {
         withEngine { eng in
+            currentCharset = charset
             skey_engine_set_charset(eng, charset)
             skey_engine_reset(eng)
         }
@@ -188,7 +191,14 @@ public final class SKeyEngine {
                 return ProcessResult(handled: true, backspaces: Int(edit.backspaces), text: "")
             }
 
-            let text = String(decoding: UnsafeBufferPointer(start: basePtr, count: Int(written)), as: UTF8.self)
+            let bytes = UnsafeBufferPointer(start: basePtr, count: Int(written))
+            let text: String
+            if currentCharset == 20 || currentCharset == 40 {
+                // TCVN3 (20) and VNI Windows (40) emit single-byte encodings (>= 0x80)
+                text = String(bytes.map { Character(UnicodeScalar($0)) })
+            } else {
+                text = String(decoding: bytes, as: UTF8.self)
+            }
             return ProcessResult(handled: true, backspaces: Int(edit.backspaces), text: text)
         }
     }

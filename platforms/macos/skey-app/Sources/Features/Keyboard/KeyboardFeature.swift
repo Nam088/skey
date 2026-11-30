@@ -20,6 +20,9 @@ public final class KeyboardFeature: Feature, EventTapManagerDelegate {
     private var simpleTelexItem: NSMenuItem?
     private var vniItem: NSMenuItem?
     private var viqrItem: NSMenuItem?
+    private var unicodeItem: NSMenuItem?
+    private var tcvn3Item: NSMenuItem?
+    private var vniWinItem: NSMenuItem?
     private var spellCheckItem: NSMenuItem?
     private var freeMarkingItem: NSMenuItem?
     private var modernStyleItem: NSMenuItem?
@@ -44,6 +47,13 @@ public final class KeyboardFeature: Feature, EventTapManagerDelegate {
                 self?.syncMenuState()
             }
             .store(in: &cancellables)
+
+        AppSettings.shared.keyboard.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.syncMenuState()
+            }
+            .store(in: &cancellables)
     }
 
     public func stop() {
@@ -58,6 +68,10 @@ public final class KeyboardFeature: Feature, EventTapManagerDelegate {
     // MARK: - App Focus Handling (Smart App Switch)
 
     public func handleAppFocusChanged(to bundleID: String?) {
+        EventTapManager.shared.engine.reset()
+        MacroEngine.shared.reset()
+        AccessibilityContextReader.invalidateSpotlightCache()
+
         guard AppSettings.shared.keyboard.smartAppSwitchEnabled, let bundleID else { return }
 
         let isDev = AppFocusObserver.category(for: bundleID) == .developerTool
@@ -118,16 +132,17 @@ public final class KeyboardFeature: Feature, EventTapManagerDelegate {
 
         // 3. Character Set Submenu
         let charsetMenu = NSMenu()
-        let unicodeItem = NSMenuItem(title: L10n("keyboard.charset.unicode"), action: #selector(selectUnicode), keyEquivalent: "")
-        unicodeItem.target = self
-        unicodeItem.state = .on
-        charsetMenu.addItem(unicodeItem)
+        unicodeItem = NSMenuItem(title: L10n("keyboard.charset.unicode"), action: #selector(selectUnicode), keyEquivalent: "")
+        unicodeItem?.target = self
+        if let item = unicodeItem { charsetMenu.addItem(item) }
 
-        let tcvn3Item = NSMenuItem(title: L10n("keyboard.charset.tcvn3"), action: nil, keyEquivalent: "")
-        charsetMenu.addItem(tcvn3Item)
+        tcvn3Item = NSMenuItem(title: L10n("keyboard.charset.tcvn3"), action: #selector(selectTcvn3), keyEquivalent: "")
+        tcvn3Item?.target = self
+        if let item = tcvn3Item { charsetMenu.addItem(item) }
 
-        let vniWinItem = NSMenuItem(title: L10n("keyboard.charset.vni"), action: nil, keyEquivalent: "")
-        charsetMenu.addItem(vniWinItem)
+        vniWinItem = NSMenuItem(title: L10n("keyboard.charset.vni"), action: #selector(selectVniWindows), keyEquivalent: "")
+        vniWinItem?.target = self
+        if let item = vniWinItem { charsetMenu.addItem(item) }
 
         let charsetSubmenuItem = NSMenuItem(title: L10n("keyboard.menu.charset"), action: nil, keyEquivalent: "")
         charsetSubmenuItem.submenu = charsetMenu
@@ -238,6 +253,11 @@ public final class KeyboardFeature: Feature, EventTapManagerDelegate {
         vniItem?.state         = (method == .vni) ? .on : .off
         viqrItem?.state        = (method == .viqr) ? .on : .off
 
+        let charset = prefs.charset
+        unicodeItem?.state = (charset != "TCVN3" && charset != "VNI Windows") ? .on : .off
+        tcvn3Item?.state   = (charset == "TCVN3") ? .on : .off
+        vniWinItem?.state  = (charset == "VNI Windows") ? .on : .off
+
         spellCheckItem?.state  = prefs.spellCheck ? .on : .off
         freeMarkingItem?.state = prefs.freeMarking ? .on : .off
         modernStyleItem?.state = prefs.modernStyle ? .on : .off
@@ -281,7 +301,23 @@ public final class KeyboardFeature: Feature, EventTapManagerDelegate {
         applyInputMethod(.viqr)
     }
 
-    @objc private func selectUnicode() {}
+    @objc private func selectUnicode() {
+        applyCharsetSelection("Unicode")
+    }
+
+    @objc private func selectTcvn3() {
+        applyCharsetSelection("TCVN3")
+    }
+
+    @objc private func selectVniWindows() {
+        applyCharsetSelection("VNI Windows")
+    }
+
+    private func applyCharsetSelection(_ name: String) {
+        AppSettings.shared.keyboard.charset = name
+        applyCharset(name)
+        syncMenuState()
+    }
 
     @objc private func toggleSpellCheck() {
         let val = !AppSettings.shared.keyboard.spellCheck

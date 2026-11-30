@@ -47,6 +47,18 @@ public final class StatusBarManager: NSObject {
     public func rebuildMenu() {
         menu = NSMenu()
 
+        if EventTapManager.shared.isSecureInputActive {
+            let secureItem = NSMenuItem(
+                title: L10n("status.secureInputActive"),
+                action: nil,
+                keyEquivalent: ""
+            )
+            secureItem.isEnabled = false
+            secureItem.image = SKeyIcon.image("lock.shield.fill")
+            menu.addItem(secureItem)
+            menu.addItem(NSMenuItem.separator())
+        }
+
         // 1. Group: Keyboard Features (from registered features)
         for feature in features {
             let featureItems = feature.buildMenuItems()
@@ -133,6 +145,15 @@ public final class StatusBarManager: NSObject {
         cleanerItem.target = self
         toolsSubmenu.addItem(cleanerItem)
 
+        let refreshEngineItem = NSMenuItem(
+            title: L10n("tools.action.refreshEngine"),
+            action: #selector(refreshInputEngine),
+            keyEquivalent: ""
+        )
+        refreshEngineItem.image = SKeyIcon.image("arrow.clockwise.circle.fill")
+        refreshEngineItem.target = self
+        toolsSubmenu.addItem(refreshEngineItem)
+
         #if DEBUG
         toolsSubmenu.addItem(NSMenuItem.separator())
 
@@ -176,6 +197,13 @@ public final class StatusBarManager: NSObject {
         Task { @MainActor in
             KeyboardCleanerController.shared.startCleaning()
         }
+    }
+
+    @objc private func refreshInputEngine() {
+        _ = EventTapManager.shared.restart()
+        MacroEngine.shared.reset()
+        AccessibilityContextReader.invalidateSpotlightCache()
+        updateStatusIcon(isVietnamese: AppSettings.shared.keyboard.isVietnamese)
     }
 
     @objc private func openSettings() {

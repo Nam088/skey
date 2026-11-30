@@ -44,7 +44,7 @@ final class ClipboardStoreTests: XCTestCase {
                 historyLimit: 100
             ),
             repository: InMemoryClipboardRepository(),
-            sortOrderProvider: { .lastCopied },
+            sortOrderProvider: { .lastCopiedAt },
             pinPlacementProvider: { .top },
             pinnedOrderProvider: { [] },
             searchModeProvider: { "exact" },

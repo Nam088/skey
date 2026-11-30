@@ -28,6 +28,16 @@ public final class AppFocusObserver {
     private static var perCharCache: [String: Bool] = [:]
     private static var perCharCacheLock = os_unfair_lock()
 
+    public static func clearCaches() {
+        os_unfair_lock_lock(&cacheLock)
+        cache.removeAll()
+        os_unfair_lock_unlock(&cacheLock)
+
+        os_unfair_lock_lock(&perCharCacheLock)
+        perCharCache.removeAll()
+        os_unfair_lock_unlock(&perCharCacheLock)
+    }
+
     // MARK: - Dynamic Classification Engine
 
     public static func category(for bundleID: String?, bundleURL: URL? = nil) -> AppCategory {
@@ -52,6 +62,13 @@ public final class AppFocusObserver {
     }
 
     private static func inspect(bundleURL: URL?, bundleID: String) -> AppCategory {
+        if bundleID.hasPrefix("com.apple.Safari.WebApp.") ||
+           bundleID.hasPrefix("com.google.Chrome.app.") ||
+           bundleID.hasPrefix("com.brave.Browser.app.") ||
+           bundleID.hasPrefix("com.microsoft.edgemac.app.") {
+            return .webBrowser
+        }
+
         if let url = bundleURL {
             let fm = FileManager.default
             let fw = url.appendingPathComponent("Contents/Frameworks")
@@ -207,10 +224,13 @@ public final class AppFocusObserver {
         let category = Self.category(for: bundleID, bundleURL: app.bundleURL)
         let needsPerChar = Self.needsPerCharacterInjection(for: bundleID, bundleURL: app.bundleURL)
 
-        if category == .webBrowser || category == .spotlight {
+        if category == .webBrowser || category == .spotlight || category == .electronOrChat {
             let appElem = AXUIElementCreateApplication(app.processIdentifier)
+            AXUIElementSetMessagingTimeout(appElem, 0.05)
             _ = AXUIElementSetAttributeValue(appElem, "AXManualAccessibility" as CFString, kCFBooleanTrue)
-            _ = AXUIElementSetAttributeValue(appElem, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+            if category == .webBrowser || category == .spotlight {
+                _ = AXUIElementSetAttributeValue(appElem, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+            }
         }
 
         os_unfair_lock_lock(&lock)

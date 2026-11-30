@@ -2,16 +2,58 @@ import XCTest
 @testable import SKey
 
 final class MacroEngineTests: XCTestCase {
+    private var savedClipboard: String?
+    private var savedIsEnabled = false
+    private var savedAutoCaps = true
+    private var savedInEnglishMode = true
+    private var savedDynamicVariablesEnabled = true
+    private var savedDirectConstantsEnabled = true
+    private var savedConstantPrefix = ":"
+    private var savedItems: [MacroItem] = []
+    private var savedConstants: [MacroConstant] = []
+
     override func setUp() {
         super.setUp()
-        AppSettings.shared.macro.isEnabled = true
-        AppSettings.shared.macro.autoCaps = true
-        AppSettings.shared.macro.items = [
+        savedClipboard = NSPasteboard.general.string(forType: .string)
+
+        let macroSettings = AppSettings.shared.macro
+        savedIsEnabled = macroSettings.isEnabled
+        savedAutoCaps = macroSettings.autoCaps
+        savedInEnglishMode = macroSettings.inEnglishMode
+        savedDynamicVariablesEnabled = macroSettings.dynamicVariablesEnabled
+        savedDirectConstantsEnabled = macroSettings.directConstantsEnabled
+        savedConstantPrefix = macroSettings.constantPrefix
+        savedItems = macroSettings.items
+        savedConstants = macroSettings.constants
+
+        macroSettings.isEnabled = true
+        macroSettings.autoCaps = true
+        macroSettings.items = [
             MacroItem(shortcut: "vn", replacement: "Việt Nam"),
             MacroItem(shortcut: "hn", replacement: "Hà Nội ")
         ]
         MacroEngine.shared.reloadMacros()
         MacroEngine.shared.reset()
+    }
+
+    override func tearDown() {
+        let macroSettings = AppSettings.shared.macro
+        macroSettings.isEnabled = savedIsEnabled
+        macroSettings.autoCaps = savedAutoCaps
+        macroSettings.inEnglishMode = savedInEnglishMode
+        macroSettings.dynamicVariablesEnabled = savedDynamicVariablesEnabled
+        macroSettings.directConstantsEnabled = savedDirectConstantsEnabled
+        macroSettings.constantPrefix = savedConstantPrefix
+        macroSettings.items = savedItems
+        macroSettings.constants = savedConstants
+        MacroEngine.shared.reloadMacros()
+        MacroEngine.shared.reset()
+
+        NSPasteboard.general.clearContents()
+        if let savedClipboard {
+            NSPasteboard.general.setString(savedClipboard, forType: .string)
+        }
+        super.tearDown()
     }
 
     func testEvaluateMacroOnSpaceAppendsTrailingSpace() {
@@ -310,5 +352,49 @@ final class MacroEngineTests: XCTestCase {
 
         let result = MacroEngine.shared.evaluateMacroOnSpace()
         XCTAssertFalse(result.handled)
+    }
+
+    func testClipboardContainingClipboardTokenDoesNotHang() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("{clipboard}", forType: .string)
+
+        AppSettings.shared.macro.isEnabled = true
+        AppSettings.shared.macro.dynamicVariablesEnabled = true
+        AppSettings.shared.macro.autoCaps = false
+        AppSettings.shared.macro.items = [
+            MacroItem(shortcut: "cb", replacement: "Clip: {clipboard}")
+        ]
+        MacroEngine.shared.reloadMacros()
+        MacroEngine.shared.reset()
+
+        for ch in "cb" {
+            MacroEngine.shared.recordChar(ch)
+        }
+
+        let result = MacroEngine.shared.evaluateMacroOnSpace()
+        XCTAssertTrue(result.handled)
+        XCTAssertEqual(result.replacement, "Clip: {clipboard} ")
+    }
+
+    func testCyclicConstantsDoNotStackOverflow() {
+        AppSettings.shared.macro.isEnabled = true
+        AppSettings.shared.macro.dynamicVariablesEnabled = true
+        AppSettings.shared.macro.autoCaps = false
+        AppSettings.shared.macro.constants = [
+            MacroConstant(key: "a", value: "{$b}"),
+            MacroConstant(key: "b", value: "{$a}")
+        ]
+        AppSettings.shared.macro.items = [
+            MacroItem(shortcut: "cyc", replacement: "{$a}")
+        ]
+        MacroEngine.shared.reloadMacros()
+        MacroEngine.shared.reset()
+
+        for ch in "cyc" {
+            MacroEngine.shared.recordChar(ch)
+        }
+
+        let result = MacroEngine.shared.evaluateMacroOnSpace()
+        XCTAssertTrue(result.handled)
     }
 }

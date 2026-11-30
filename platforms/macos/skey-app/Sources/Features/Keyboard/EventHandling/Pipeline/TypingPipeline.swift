@@ -54,8 +54,12 @@ public final class TypingPipeline {
          settings.keyboard.objectWillChange.eraseToAnyPublisher(),
          settings.general.objectWillChange.eraseToAnyPublisher()].forEach { publisher in
             publisher.sink { [weak self] _ in
-                guard let self else { return }
-                os_unfair_lock_lock(&self.settingsLock); self.settingsDirty = true; os_unfair_lock_unlock(&self.settingsLock)
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    os_unfair_lock_lock(&self.settingsLock)
+                    self.settingsDirty = true
+                    os_unfair_lock_unlock(&self.settingsLock)
+                }
             }.store(in: &cancellables)
         }
     }
@@ -167,7 +171,7 @@ public final class TypingPipeline {
         }
 
         // Quick Translate Shortcut (⌥T - Option + T)
-        if keyCode == KeyConstants.kVK_ANSI_T && flags.contains(.maskAlternate) && !flags.contains(.maskCommand) && !flags.contains(.maskControl) {
+        if keyCode == KeyConstants.kVK_ANSI_T && flags.contains(.maskAlternate) && !flags.contains(.maskCommand) && !flags.contains(.maskControl) && !flags.contains(.maskShift) {
             if type == .keyDown {
                 DispatchQueue.main.async {
                     TranslationHUDController.shared.toggleHUD()
@@ -188,28 +192,33 @@ public final class TypingPipeline {
             return .passThrough
         }
 
+        let result: InterceptorResult
+
         // Stage 6: KeyUp events - pass through and keep engine state
         if type == .keyUp {
-            return .passThrough
-        }
-
-        // Stage 6.5: Excluded Applications Bypass (App Exclusion List)
-        if AppSettings.shared.keyboard.isAppExcluded(bundleID: AppFocusObserver.shared.currentBundleID) {
-            return .passThrough
-        }
-
-        let isVn = languageProvider()
-
-        // Stage 7: English mode handling (With optional Macro Expansion & Inline Calculator)
-        if !isVn {
+            result = .passThrough
+        } else if AppSettings.shared.keyboard.isAppExcluded(bundleID: AppFocusObserver.shared.currentBundleID) {
+            // Stage 6.5: Excluded Applications Bypass (App Exclusion List)
+            result = .passThrough
+        } else if !languageProvider() {
+            // Stage 7: English mode handling (With optional Macro Expansion & Inline Calculator)
             if (shortcutSettings.macroEnabled && shortcutSettings.macroInEnglish) || shortcutSettings.inlineCalculatorEnabled {
-                return handleEnglishMacroKeyDown(keyCode: keyCode, flags: flags, event: event)
+                result = handleEnglishMacroKeyDown(keyCode: keyCode, flags: flags, event: event)
+            } else {
+                result = .passThrough
             }
-            return .passThrough
+        } else {
+            // Stage 8: KeyDown composing engine
+            result = handleKeyDown(keyCode: keyCode, flags: flags, event: event)
         }
 
-        // Stage 8: KeyDown composing engine
-        return handleKeyDown(keyCode: keyCode, flags: flags, event: event)
+        if result == .passThrough && KeyEventSender.shared.hasInFlightEvents {
+            if KeyEventSender.shared.enqueuePassthrough(event) {
+                return .swallowed
+            }
+        }
+
+        return result
     }
 
     // MARK: - Composing Engine Handling
@@ -228,6 +237,9 @@ public final class TypingPipeline {
             MacroEngine.shared.reset()
             coderModeDetector.reset()
             inlineCalculator.reset()
+            if keyCode == KeyConstants.kVK_Escape {
+                AccessibilityContextReader.invalidateSpotlightCache()
+            }
             caretMayHaveMoved = (keyCode != KeyConstants.kVK_Escape)
             return .passThrough
         }
@@ -246,7 +258,7 @@ public final class TypingPipeline {
             if res.handled {
                 caretMayHaveMoved = false
                 let bs = resolveBackspaces(res.backspaces)
-                MacroEngine.shared.recordTransform(backspaces: bs, text: res.text)
+                MacroEngine.shared.recordTransform(backspaces: res.backspaces, text: res.text)
                 KeyEventSender.shared.inject(backspaces: bs, text: res.text)
                 return .swallowed
             }
@@ -261,6 +273,7 @@ public final class TypingPipeline {
             MacroEngine.shared.reset()
             coderModeDetector.reset()
             inlineCalculator.reset()
+            AccessibilityContextReader.invalidateSpotlightCache()
             caretMayHaveMoved = false
             return .passThrough
         }
@@ -290,7 +303,9 @@ public final class TypingPipeline {
                     engine.reset()
                     caretMayHaveMoved = false
                     let bs = resolveBackspaces(macroRes.backspaces)
-                    skeyLog("[TypingPipeline] Space triggered macro: backspaces=\(bs), replacement='\(macroRes.replacement)'", category: .keyboard)
+                    #if DEBUG
+                    SKeyLog.debug("[TypingPipeline] Space triggered macro: backspaces=\(bs), replacement='\(macroRes.replacement)'", category: .keyboard)
+                    #endif
                     KeyEventSender.shared.inject(backspaces: bs, text: macroRes.replacement)
                     return .swallowed
                 }
@@ -332,7 +347,7 @@ public final class TypingPipeline {
                     skeyLog("Typing transform: '\(UnicodeScalar(charCode) ?? " ")' -> bs=\(bs) '\(res.text)'", category: .keyboard)
                 }
                 #endif
-                MacroEngine.shared.recordTransform(backspaces: bs, text: res.text)
+                MacroEngine.shared.recordTransform(backspaces: res.backspaces, text: res.text)
                 KeyEventSender.shared.inject(backspaces: bs, text: res.text)
                 return .swallowed
             } else {
@@ -365,6 +380,9 @@ public final class TypingPipeline {
         if category == .navigation || category == .functionOrMedia {
             MacroEngine.shared.reset()
             inlineCalculator.reset()
+            if keyCode == KeyConstants.kVK_Escape {
+                AccessibilityContextReader.invalidateSpotlightCache()
+            }
             return .passThrough
         }
 
@@ -377,6 +395,7 @@ public final class TypingPipeline {
         if category == .wordBreak && keyCode != KeyConstants.kVK_Space {
             MacroEngine.shared.reset()
             inlineCalculator.reset()
+            AccessibilityContextReader.invalidateSpotlightCache()
             return .passThrough
         }
 
@@ -400,7 +419,9 @@ public final class TypingPipeline {
                 let macroRes = MacroEngine.shared.evaluateMacroOnSpace()
                 if macroRes.handled {
                     let bs = resolveBackspaces(macroRes.backspaces)
-                    skeyLog("[TypingPipeline English] Space triggered macro: backspaces=\(bs), replacement='\(macroRes.replacement)'", category: .keyboard)
+                    #if DEBUG
+                    SKeyLog.debug("[TypingPipeline English] Space triggered macro: backspaces=\(bs), replacement='\(macroRes.replacement)'", category: .keyboard)
+                    #endif
                     KeyEventSender.shared.inject(backspaces: bs, text: macroRes.replacement)
                     return .swallowed
                 }

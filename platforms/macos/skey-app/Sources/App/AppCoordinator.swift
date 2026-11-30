@@ -12,6 +12,7 @@ public final class AppCoordinator {
 
     private(set) var features: [Feature] = []
     private var permissionTimer: Timer?
+    private var workspaceObservers: [NSObjectProtocol] = []
 
     private init() {
         features = [
@@ -43,6 +44,9 @@ public final class AppCoordinator {
             self?.keyboardFeature.handleAppFocusChanged(to: bundleID)
         }
 
+        // 4.5. Sleep/Wake, Screen Unlock, Session Switch Recovery
+        startWorkspaceRecoveryObservers()
+
         // 5. Sync Launch at Login system service
         LaunchAtLoginService.syncOnLaunch()
 
@@ -54,8 +58,36 @@ public final class AppCoordinator {
         skeyLog("AppCoordinator stopping...")
         permissionTimer?.invalidate()
         permissionTimer = nil
+        stopWorkspaceRecoveryObservers()
         AppFocusObserver.shared.stopObserving()
         features.forEach { $0.stop() }
+    }
+
+    private func startWorkspaceRecoveryObservers() {
+        stopWorkspaceRecoveryObservers()
+        let nc = NSWorkspace.shared.notificationCenter
+        let names: [NSNotification.Name] = [
+            NSWorkspace.didWakeNotification,
+            NSWorkspace.screensDidWakeNotification,
+            NSWorkspace.sessionDidBecomeActiveNotification
+        ]
+        workspaceObservers = names.map { name in
+            nc.addObserver(forName: name, object: nil, queue: .main) { _ in
+                AppFocusObserver.clearCaches()
+                EventTapManager.shared.engine.reset()
+                MacroEngine.shared.reset()
+                AccessibilityContextReader.invalidateSpotlightCache()
+                if !EventTapManager.shared.isTapEnabled {
+                    _ = EventTapManager.shared.restart()
+                }
+            }
+        }
+    }
+
+    private func stopWorkspaceRecoveryObservers() {
+        let nc = NSWorkspace.shared.notificationCenter
+        workspaceObservers.forEach { nc.removeObserver($0) }
+        workspaceObservers.removeAll()
     }
 
     private func checkAndRequestPermissions() {

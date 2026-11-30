@@ -17,7 +17,16 @@ public final class KeyEventSender {
     // MARK: - State
 
     private let source: CGEventSource?
-    private let semaphore = DispatchSemaphore(value: 1)
+    private let injectorQueue = DispatchQueue(label: "com.nam088.skey.injector", qos: .userInteractive)
+    private var inFlightLock = os_unfair_lock()
+    private var _inFlightCount: Int = 0
+
+    public var hasInFlightEvents: Bool {
+        os_unfair_lock_lock(&inFlightLock)
+        let active = _inFlightCount > 0
+        os_unfair_lock_unlock(&inFlightLock)
+        return active
+    }
 
     // MARK: - Init
 
@@ -29,14 +38,13 @@ public final class KeyEventSender {
 
     /// Injects `backspaces` delete events followed by the Unicode `text`.
     /// Uses direct AX replacement for Spotlight overlay to guarantee zero backspace loss,
-    /// and standard CGEvent synthesis for normal applications.
+    /// and non-blocking FIFO serial CGEvent synthesis for normal applications.
     public func inject(backspaces: Int, text: String) {
-        semaphore.wait()
-        defer { semaphore.signal() }
+        #if DEBUG
+        SKeyLog.debug("[KeyEventSender] inject called: backspaces=\(backspaces), text='\(text)' (count=\(text.count))", category: .keyboard)
+        #endif
 
-        skeyLog("[KeyEventSender] inject called: backspaces=\(backspaces), text='\(text)' (count=\(text.count))", category: .keyboard)
-
-        // Strategy A: If target app is Spotlight, use direct AX replacement
+        // Strategy A: If target app is Spotlight, use direct AX replacement synchronously (0 usleep, 50ms timeout)
         if AccessibilityContextReader.isSpotlightActive() {
             if AccessibilityContextReader.shared.replaceTextViaAX(backspaces: backspaces, text: text) {
                 return
@@ -45,11 +53,42 @@ public final class KeyEventSender {
 
         guard let source else { return }
 
-        // Strategy B: Standard CGEvent synthesis with non-coalesced event delivery
-        sendBackspaces(backspaces, source: source)
-        if !text.isEmpty {
-            sendText(text, source: source)
+        // Strategy B: Non-blocking FIFO serial CGEvent synthesis off EventTapThread
+        incrementInFlight()
+        injectorQueue.async { [weak self] in
+            guard let self else { return }
+            defer { self.decrementInFlight() }
+            self.sendBackspaces(backspaces, source: source)
+            if !text.isEmpty {
+                self.sendText(text, source: source)
+            }
         }
+    }
+
+    /// Enqueues a passthrough CGEvent onto the serial injector queue so it is delivered
+    /// in strict FIFO order behind any in-flight text transforms.
+    public func enqueuePassthrough(_ event: CGEvent) -> Bool {
+        guard let copy = event.copy() else { return false }
+        copy.setIntegerValueField(.eventSourceUserData, value: KeyConstants.eventMarker)
+        incrementInFlight()
+        injectorQueue.async { [weak self] in
+            defer { self?.decrementInFlight() }
+            copy.timestamp = mach_absolute_time()
+            copy.post(tap: .cgSessionEventTap)
+        }
+        return true
+    }
+
+    private func incrementInFlight() {
+        os_unfair_lock_lock(&inFlightLock)
+        _inFlightCount += 1
+        os_unfair_lock_unlock(&inFlightLock)
+    }
+
+    private func decrementInFlight() {
+        os_unfair_lock_lock(&inFlightLock)
+        _inFlightCount = max(0, _inFlightCount - 1)
+        os_unfair_lock_unlock(&inFlightLock)
     }
 
     // MARK: - Private Event Delivery
@@ -57,11 +96,15 @@ public final class KeyEventSender {
     private func sendBackspaces(_ count: Int, source: CGEventSource) {
         guard count > 0 else { return }
 
+        let isDevTool = AppFocusObserver.shared.currentCategory == .developerTool
+        let interDelay: useconds_t = isDevTool ? 2_000 : KeyConstants.interBackspaceDelayUs
+        let settleDelay: useconds_t = isDevTool ? 3_500 : KeyConstants.settleDelayUs
+
         for _ in 0..<count {
             post(keyCode: KeyConstants.backspaceKeyCode, source: source)
-            usleep(KeyConstants.interBackspaceDelayUs)
+            usleep(interDelay)
         }
-        usleep(KeyConstants.settleDelayUs)
+        usleep(settleDelay)
     }
 
     /// Zero-heap-allocation unicode string sender: one CGEvent per grapheme cluster.
@@ -98,8 +141,12 @@ public final class KeyEventSender {
             return
         }
 
+        let isDevTool = AppFocusObserver.shared.currentCategory == .developerTool
         for cluster in text {
             sendCluster(cluster, source: source)
+            if isDevTool {
+                usleep(800)
+            }
         }
     }
 

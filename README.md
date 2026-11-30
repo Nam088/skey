@@ -4,7 +4,7 @@ SKey is an ultra-fast, modern Vietnamese input method engine and native macOS ap
 
 ---
 
-## ✨ Features
+## Features
 
 - **Blazing Fast**: Sub-microsecond keystroke latency powered by a `no_std`, zero-heap Rust engine (`skey-core`).
 - **Native macOS App**: Light footprint menu bar application with low-overhead CoreGraphics EventTap running on a dedicated interactive thread.
@@ -17,12 +17,13 @@ SKey is an ultra-fast, modern Vietnamese input method engine and native macOS ap
 
 ---
 
-## 🏗 Project Structure
+## Project Structure
 
 ```
-├── macos/
-│   └── skey-app/        # Native macOS Menu Bar application (Swift)
-├── port/
+├── platforms/
+│   └── macos/
+│       └── skey-app/    # Native macOS Menu Bar application (Swift)
+├── core/
 │   ├── skey-core/       # Core Vietnamese typing engine (Rust, no_std, safe)
 │   ├── skey-capi/       # C ABI bindings and static library (libskey.a)
 │   ├── skey-cli/        # Interactive terminal REPL
@@ -32,26 +33,26 @@ SKey is an ultra-fast, modern Vietnamese input method engine and native macOS ap
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Build & Run SKey macOS App
 
 Prerequisites:
-- macOS 13+
+- macOS 14+
 - Xcode Command Line Tools (`swiftc`, `codesign`)
 - Rust toolchain (`cargo`)
 
 ```bash
-cd macos/skey-app
+cd platforms/macos/skey-app
 ./build.sh
 ```
 
-The script compiles `libskey.a`, builds `SKey.app` with Whole Module Optimization (`-wmo`), signs it with the local certificate, and installs it into `/Applications/SKey.app`.
+The script compiles `libskey.a`, builds `SKey.app` with Whole Module Optimization (`-wmo`), signs it with the local certificate (or ad-hoc if not present), and installs it into `/Applications/SKey.app`.
 
 ### Build & Test Rust Core Engine
 
 ```bash
-cd port
+cd core
 cargo build --release --workspace
 cargo test --release -p skey-core
 ```
@@ -64,6 +65,6 @@ cargo run --release -p skey-cli
 
 ---
 
-## 📜 License
+## License
 
 This project is licensed under the **GNU General Public License v2.0 (GPL-2.0)**.

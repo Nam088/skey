@@ -1,3 +1,4 @@
+import os
 import XCTest
 @testable import SKey
 
@@ -31,7 +32,7 @@ final class ClipboardRetentionPolicyTests: XCTestCase {
 
         for marker in skippedMarkers {
             let candidate = CapturedClipboardContent(
-                contentType: .text,
+                contentType: .plainText,
                 contentHash: "hash-\(marker)",
                 textContent: "secret",
                 payloadSizeBytes: 6,
@@ -42,7 +43,7 @@ final class ClipboardRetentionPolicyTests: XCTestCase {
 
         // Standalone com.apple.webarchive without text or image must be skipped.
         let standaloneWebArchive = CapturedClipboardContent(
-            contentType: .text,
+            contentType: .plainText,
             contentHash: "webarchive-empty",
             textContent: "   ",
             payloadSizeBytes: 128,
@@ -52,7 +53,7 @@ final class ClipboardRetentionPolicyTests: XCTestCase {
 
         // Webarchive accompanied by non-empty plain text should be retained.
         let webArchiveWithText = CapturedClipboardContent(
-            contentType: .text,
+            contentType: .plainText,
             contentHash: "webarchive-with-text",
             textContent: "Copied article",
             payloadSizeBytes: 128,
@@ -72,7 +73,7 @@ final class ClipboardRetentionPolicyTests: XCTestCase {
 
         for bundleID in excludedBundleIDs {
             let candidate = CapturedClipboardContent(
-                contentType: .text,
+                contentType: .plainText,
                 contentHash: "hash-\(bundleID)",
                 textContent: "password-entry",
                 payloadSizeBytes: 14,
@@ -83,12 +84,12 @@ final class ClipboardRetentionPolicyTests: XCTestCase {
     }
 
     func testDynamicHistoryLimitPruningKeepsPinnedAndPrunesOldestUnpinned() {
-        var currentLimit = 2
-        let policy = ClipboardRetentionPolicy(historyLimitProvider: { currentLimit })
+        let currentLimit = OSAllocatedUnfairLock(initialState: 2)
+        let policy = ClipboardRetentionPolicy(historyLimitProvider: { currentLimit.withLock { $0 } })
 
         let base = Date(timeIntervalSince1970: 1_000)
         let pinnedOldest = ClipboardItem(
-            contentType: .text,
+            contentType: .plainText,
             contentHash: "pinned",
             textContent: "pinned",
             hasFullPayload: true,
@@ -97,7 +98,7 @@ final class ClipboardRetentionPolicyTests: XCTestCase {
             isPinned: true
         )
         let unpinnedOldest = ClipboardItem(
-            contentType: .text,
+            contentType: .plainText,
             contentHash: "u1",
             textContent: "u1",
             hasFullPayload: true,
@@ -106,7 +107,7 @@ final class ClipboardRetentionPolicyTests: XCTestCase {
             isPinned: false
         )
         let unpinnedMiddle = ClipboardItem(
-            contentType: .text,
+            contentType: .plainText,
             contentHash: "u2",
             textContent: "u2",
             hasFullPayload: true,
@@ -115,7 +116,7 @@ final class ClipboardRetentionPolicyTests: XCTestCase {
             isPinned: false
         )
         let unpinnedNewest = ClipboardItem(
-            contentType: .text,
+            contentType: .plainText,
             contentHash: "u3",
             textContent: "u3",
             hasFullPayload: true,
@@ -130,7 +131,7 @@ final class ClipboardRetentionPolicyTests: XCTestCase {
         XCTAssertEqual(policy.itemsToPrune(existing: items), [unpinnedOldest.id])
 
         // Dynamically lower limit to 1 -> prune unpinnedOldest then unpinnedMiddle.
-        currentLimit = 1
+        currentLimit.withLock { $0 = 1 }
         XCTAssertEqual(policy.itemsToPrune(existing: items), [unpinnedOldest.id, unpinnedMiddle.id])
     }
 }

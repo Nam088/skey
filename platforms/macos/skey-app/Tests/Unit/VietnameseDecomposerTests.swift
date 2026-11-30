@@ -38,4 +38,14 @@ final class VietnameseDecomposerTests: XCTestCase {
         let stringKeys = String(keys.compactMap { UnicodeScalar($0).map(Character.init) })
         XCTAssertEqual(stringKeys, "teengs", "NFD string must be normalized to NFC and decomposed properly")
     }
+
+    func testDecomposeVni() {
+        let truongKeys = VietnameseDecomposer.decompose(word: "trương", inputMethod: .vni)
+        let truongStr = String(truongKeys.compactMap { UnicodeScalar($0).map(Character.init) })
+        XCTAssertEqual(truongStr, "tru7o7ng", "VNI decomposition of trương should yield tru7o7ng")
+
+        let daKeys = VietnameseDecomposer.decompose(word: "đá", inputMethod: .vni)
+        let daStr = String(daKeys.compactMap { UnicodeScalar($0).map(Character.init) })
+        XCTAssertEqual(daStr, "d9a1", "VNI decomposition of đá should yield d9a1")
+    }
 }

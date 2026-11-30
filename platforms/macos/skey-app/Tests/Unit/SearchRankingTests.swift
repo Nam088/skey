@@ -4,7 +4,7 @@ import XCTest
 final class SearchRankingTests: XCTestCase {
     private func makeItem(text: String) -> ClipboardItem {
         ClipboardItem(
-            contentType: .text,
+            contentType: .plainText,
             contentHash: UUID().uuidString,
             textContent: text,
             hasFullPayload: true,

@@ -23,24 +23,44 @@ public final class AccessibilityContextReader {
         os_unfair_lock_unlock(&spotlightCacheLock)
     }
 
-    /// Checks if Spotlight's search window is actually visible on screen.
-    /// Uses high-efficiency 150ms TTL cache to eliminate 1.6ms synchronous WindowServer blocking on hot path.
+    /// Checks if Spotlight's search window is currently focused using direct AX detection
+    /// (with CGWindowList fallback). Uses 50ms TTL cache invalidated on focus/navigation events.
     public static func isSpotlightActive() -> Bool {
         let now = CFAbsoluteTimeGetCurrent()
         os_unfair_lock_lock(&spotlightCacheLock)
-        if now - spotlightCacheTime < 0.15 {
+        if now - spotlightCacheTime < 0.05 {
             let val = spotlightCacheValue
             os_unfair_lock_unlock(&spotlightCacheLock)
             return val
         }
         os_unfair_lock_unlock(&spotlightCacheLock)
 
-        let active = checkSpotlightWindow()
+        let active = detectSpotlightActive()
         os_unfair_lock_lock(&spotlightCacheLock)
         spotlightCacheTime = now
         spotlightCacheValue = active
         os_unfair_lock_unlock(&spotlightCacheLock)
         return active
+    }
+
+    private static func detectSpotlightActive() -> Bool {
+        let systemWide = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(systemWide, 0.05)
+        var focusedAppVal: AnyObject?
+        if AXUIElementCopyAttributeValue(
+            systemWide,
+            kAXFocusedApplicationAttribute as CFString,
+            &focusedAppVal
+        ) == .success,
+        let appElem = focusedAppVal,
+        CFGetTypeID(appElem) == AXUIElementGetTypeID() {
+            var pid: pid_t = 0
+            // swiftlint:disable:next force_cast
+            if AXUIElementGetPid((appElem as! AXUIElement), &pid) == .success, pid > 0 {
+                return NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.Spotlight"
+            }
+        }
+        return checkSpotlightWindow()
     }
 
     private static func checkSpotlightWindow() -> Bool {
@@ -50,7 +70,11 @@ public final class AccessibilityContextReader {
         for w in windowList {
             let owner = w[kCGWindowOwnerName as String] as? String ?? ""
             let layer = w[kCGWindowLayer as String] as? Int ?? 0
-            if owner == "Spotlight" && layer > 0 {
+            if owner == "Spotlight" && layer > 0,
+               let bounds = w[kCGWindowBounds as String] as? [String: Any],
+               let width = bounds["Width"] as? CGFloat,
+               let height = bounds["Height"] as? CGFloat,
+               width > 100 && height > 20 {
                 return true
             }
         }
@@ -84,8 +108,9 @@ public final class AccessibilityContextReader {
             return false
         }
 
-        let replaceLoc = max(0, currentRange.location - backspaces)
-        let replaceLen = backspaces + currentRange.length
+        let actualBackspaces = min(backspaces, currentRange.location)
+        let replaceLoc = currentRange.location - actualBackspaces
+        let replaceLen = actualBackspaces + currentRange.length
         var targetRange = CFRange(location: replaceLoc, length: replaceLen)
 
         guard let targetVal = AXValueCreate(.cfRange, &targetRange) else { return false }
@@ -187,6 +212,7 @@ public final class AccessibilityContextReader {
 
         if pid > 0 {
             let appElement = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(appElement, 0.05)
             var focusedVal: AnyObject?
             if AXUIElementCopyAttributeValue(
                 appElement,
@@ -196,12 +222,15 @@ public final class AccessibilityContextReader {
             let element = focusedVal,
             CFGetTypeID(element) == AXUIElementGetTypeID() {
                 // swiftlint:disable:next force_cast
-                return (element as! AXUIElement)
+                let axElement = (element as! AXUIElement)
+                AXUIElementSetMessagingTimeout(axElement, 0.05)
+                return axElement
             }
         }
 
         // Fallback: SystemWide query
         let systemWide = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(systemWide, 0.05)
         var directVal: AnyObject?
         if AXUIElementCopyAttributeValue(
             systemWide,
@@ -211,7 +240,9 @@ public final class AccessibilityContextReader {
         let element = directVal,
         CFGetTypeID(element) == AXUIElementGetTypeID() {
             // swiftlint:disable:next force_cast
-            return (element as! AXUIElement)
+            let axElement = (element as! AXUIElement)
+            AXUIElementSetMessagingTimeout(axElement, 0.05)
+            return axElement
         }
 
         return nil

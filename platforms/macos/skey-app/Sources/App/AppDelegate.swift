@@ -5,6 +5,21 @@ import Foundation
 
 public final class AppDelegate: NSObject, NSApplicationDelegate {
     public func applicationDidFinishLaunching(_ notification: Notification) {
+        if let bundleID = Bundle.main.bundleIdentifier {
+            let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            let currentPID = ProcessInfo.processInfo.processIdentifier
+            if running.contains(where: { $0.processIdentifier != currentPID }) {
+                DistributedNotificationCenter.default().postNotificationName(
+                    NSNotification.Name("com.skey.openSettings"),
+                    object: nil,
+                    userInfo: nil,
+                    deliverImmediately: true
+                )
+                NSApp.terminate(nil)
+                return
+            }
+        }
+
         skeyLog("Application launching...")
         setupStandardMainMenu()
         AppCoordinator.shared.start()
