@@ -71,20 +71,18 @@ public extension ClipboardHistoryViewModel {
     }
 
     func extendSelection(by delta: Int) {
-        guard !items.isEmpty else { return }
+        let orderedIDs = displayOrder.map(\.id)
+        guard !orderedIDs.isEmpty else { return }
         hoverThrottler.cancel()
         pasteStackSelected = false
-        if stackedItemIDs.isEmpty {
-            if let current = selectedItemID ?? items.first?.id {
-                stackedItemIDs = [current]
-            }
-        }
-        let anchorIndex = items.firstIndex { $0.id == selectedItemID } ?? 0
-        let newIndex = max(0, min(items.count - 1, anchorIndex + delta))
-        let newID = items[newIndex].id
-        if !stackedItemIDs.contains(newID) {
-            stackedItemIDs.append(newID)
-        }
+        let anchorID = stackAnchorID ?? selectedItemID ?? orderedIDs[0]
+        let currentID = selectedItemID ?? anchorID
+        guard let currentIndex = orderedIDs.firstIndex(of: currentID) else { return }
+        let newIndex = max(0, min(orderedIDs.count - 1, currentIndex + delta))
+        let newID = orderedIDs[newIndex]
+        guard let range = ClipboardStackSelection.inclusiveRange(in: orderedIDs, from: anchorID, to: newID) else { return }
+        stackAnchorID = anchorID
+        stackedItemIDs = range
         selectedItemID = newID
         scrollTargetID = newID
     }

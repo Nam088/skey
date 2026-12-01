@@ -28,6 +28,7 @@ public final class ClipboardHistoryViewModel: ObservableObject {
     }
     @Published public var stackedItemIDs: [UUID] = []
     @Published public var pasteStackSelected: Bool = false
+    var stackAnchorID: UUID?
     @Published public var currentModifierFlags: NSEvent.ModifierFlags = []
     @Published public var showClearConfirmation = false
     @Published public var showClearAllConfirmation = false

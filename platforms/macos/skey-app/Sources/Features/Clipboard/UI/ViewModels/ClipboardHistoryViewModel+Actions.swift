@@ -1,6 +1,14 @@
 import AppKit
 import Foundation
 
+enum ClipboardStackSelection {
+    static func inclusiveRange<T: Equatable>(in items: [T], from anchor: T, to target: T) -> [T]? {
+        guard let anchorIndex = items.firstIndex(of: anchor),
+              let targetIndex = items.firstIndex(of: target) else { return nil }
+        return Array(items[min(anchorIndex, targetIndex)...max(anchorIndex, targetIndex)])
+    }
+}
+
 // MARK: - Mutations & Item Actions
 
 public extension ClipboardHistoryViewModel {
@@ -83,7 +91,13 @@ public extension ClipboardHistoryViewModel {
         pasteStackSelected = false
         if let index = stackedItemIDs.firstIndex(of: item.id) {
             stackedItemIDs.remove(at: index)
+            if stackAnchorID == item.id {
+                stackAnchorID = stackedItemIDs.first
+            }
         } else {
+            if stackedItemIDs.isEmpty {
+                stackAnchorID = item.id
+            }
             stackedItemIDs.append(item.id)
         }
     }
@@ -91,25 +105,22 @@ public extension ClipboardHistoryViewModel {
     func selectStackRange(to item: ClipboardItem) {
         pasteStackSelected = false
         let ordered = displayOrder
-        guard let targetIdx = ordered.firstIndex(where: { $0.id == item.id }) else {
+        guard ordered.contains(where: { $0.id == item.id }) else {
             toggleStack(item)
             return
         }
-        let anchorID = stackedItemIDs.last ?? selectedItemID
-        guard let anchorID, let anchorIdx = ordered.firstIndex(where: { $0.id == anchorID }) else {
+        let anchorID = stackAnchorID ?? stackedItemIDs.first ?? selectedItemID ?? item.id
+        guard let rangeIDs = ClipboardStackSelection.inclusiveRange(
+            in: ordered.map(\.id),
+            from: anchorID,
+            to: item.id
+        ) else {
             toggleStack(item)
             return
         }
-        let step = anchorIdx <= targetIdx ? 1 : -1
-        var idx = anchorIdx
-        while true {
-            let id = ordered[idx].id
-            if !stackedItemIDs.contains(id) {
-                stackedItemIDs.append(id)
-            }
-            if idx == targetIdx { break }
-            idx += step
-        }
+        stackAnchorID = anchorID
+        let selectedIDs = Set(stackedItemIDs).union(rangeIDs)
+        stackedItemIDs = ordered.map(\.id).filter { selectedIDs.contains($0) }
     }
 
     func stackPosition(of item: ClipboardItem) -> Int? {
@@ -123,6 +134,7 @@ public extension ClipboardHistoryViewModel {
 
     func removePasteStack() {
         stackedItemIDs.removeAll()
+        stackAnchorID = nil
         pasteStackSelected = false
     }
 
