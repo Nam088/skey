@@ -112,4 +112,6 @@ jobs:
           cd core/skey-capi
           cargo build --release
           cd "${{ github.workspace }}/platforms/macos/skey-app"
-          swift test
+          # MacroEngineTests mutate AppSettings.shared and require the interactive
+          # app session. Keep the headless CI runner focused on isolated unit tests.
+          swift test --skip MacroEngineTests
