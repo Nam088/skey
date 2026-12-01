@@ -2,7 +2,6 @@ import XCTest
 @testable import SKey
 
 final class MacroEngineTests: XCTestCase {
-    private var savedClipboard: String?
     private var savedIsEnabled = false
     private var savedAutoCaps = true
     private var savedInEnglishMode = true
@@ -14,7 +13,7 @@ final class MacroEngineTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        savedClipboard = NSPasteboard.general.string(forType: .string)
+        MacroEngine.shared.clipboardTextProvider = { nil }
 
         let macroSettings = AppSettings.shared.macro
         savedIsEnabled = macroSettings.isEnabled
@@ -49,10 +48,7 @@ final class MacroEngineTests: XCTestCase {
         MacroEngine.shared.reloadMacros()
         MacroEngine.shared.reset()
 
-        NSPasteboard.general.clearContents()
-        if let savedClipboard {
-            NSPasteboard.general.setString(savedClipboard, forType: .string)
-        }
+        MacroEngine.shared.clipboardTextProvider = { NSPasteboard.general.string(forType: .string) }
         super.tearDown()
     }
 
@@ -225,8 +221,7 @@ final class MacroEngineTests: XCTestCase {
     }
 
     func testHehuMacroWithClipboard() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString("{date}a", forType: .string)
+        MacroEngine.shared.clipboardTextProvider = { "{date}a" }
 
         AppSettings.shared.macro.dynamicVariablesEnabled = true
         AppSettings.shared.macro.autoCaps = false
@@ -355,8 +350,7 @@ final class MacroEngineTests: XCTestCase {
     }
 
     func testClipboardContainingClipboardTokenDoesNotHang() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString("{clipboard}", forType: .string)
+        MacroEngine.shared.clipboardTextProvider = { "{clipboard}" }
 
         AppSettings.shared.macro.isEnabled = true
         AppSettings.shared.macro.dynamicVariablesEnabled = true

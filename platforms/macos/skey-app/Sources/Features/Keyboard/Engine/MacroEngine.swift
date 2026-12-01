@@ -22,6 +22,9 @@ public final class MacroEngine: @unchecked Sendable {
     private var macroMap: [String: String] = [:]
     private var constantMap: [String: String] = [:]
     private var currentWord: [Character] = []
+    var clipboardTextProvider: @Sendable () -> String? = {
+        NSPasteboard.general.string(forType: .string)
+    }
 
     private init() {
         reloadMacros()
@@ -260,7 +263,7 @@ public final class MacroEngine: @unchecked Sendable {
             result = replaceCaseInsensitive(in: result, token: "{guid}", with: UUID().uuidString.uppercased())
         }
         if result.range(of: "{clipboard}", options: .caseInsensitive) != nil {
-            let clip = NSPasteboard.general.string(forType: .string) ?? ""
+            let clip = clipboardTextProvider() ?? ""
             result = replaceCaseInsensitive(in: result, token: "{clipboard}", with: clip)
         }
 
