@@ -1,6 +1,6 @@
 cask "skey" do
-  version "1.0.14"
-  sha256 "37ed1cd21534806486caacd076df78cebcc243110e2f6f00f0f9521af77cfa2c"
+  version "1.0.15"
+  sha256 "65211ca65bc2678f8c29dba3ad5208ba4d6e21088f8052cdb661cd32fcd2de77"
 
   # Release tags are platform prefixed (mac-v1.0.10). The previous "v#{version}" form
   # pointed at tags that have never existed, so every brew install fetched a 404.
