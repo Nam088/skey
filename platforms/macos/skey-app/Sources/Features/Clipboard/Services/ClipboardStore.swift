@@ -11,6 +11,7 @@ public actor ClipboardStore {
     private let pinPlacementProvider: @Sendable () -> ClipboardPinTo
     private let pinnedOrderProvider: @Sendable () -> [String]
     private let searchModeProvider: @Sendable () -> String
+    private let autoExpireOTPProvider: @Sendable () -> Bool
     private let onClearSystemPasteboard: @Sendable () -> Void
 
     public nonisolated let events: AsyncStream<ClipboardEvent>
@@ -38,6 +39,7 @@ public actor ClipboardStore {
         pinPlacementProvider: @escaping @Sendable () -> ClipboardPinTo = { AppSettings.shared.clipboard.pinTo },
         pinnedOrderProvider: @escaping @Sendable () -> [String] = { AppSettings.shared.clipboard.pinnedItemOrder },
         searchModeProvider: @escaping @Sendable () -> String = { AppSettings.shared.clipboard.searchMode },
+        autoExpireOTPProvider: @escaping @Sendable () -> Bool = { AppSettings.shared.clipboard.autoExpireOTP },
         onClearSystemPasteboard: @escaping @Sendable () -> Void = {
             Task { @MainActor in NSPasteboard.general.clearContents() }
         }
@@ -55,6 +57,7 @@ public actor ClipboardStore {
         self.pinPlacementProvider = pinPlacementProvider
         self.pinnedOrderProvider = pinnedOrderProvider
         self.searchModeProvider = searchModeProvider
+        self.autoExpireOTPProvider = autoExpireOTPProvider
         self.onClearSystemPasteboard = onClearSystemPasteboard
 
         let (stream, continuation) = AsyncStream.makeStream(of: ClipboardEvent.self)
@@ -162,7 +165,7 @@ public actor ClipboardStore {
                 }
             }
 
-            if AppSettings.shared.clipboard.autoExpireOTP, Self.isSensitiveOTP(candidate.textContent) {
+            if autoExpireOTPProvider(), Self.isSensitiveOTP(candidate.textContent) {
                 Task { [weak self, itemID = item.id] in
                     try? await Task.sleep(nanoseconds: 60 * 1_000_000_000)
                     try? await self?.delete(itemID: itemID)

@@ -48,6 +48,7 @@ final class ClipboardStoreTests: XCTestCase {
             pinPlacementProvider: { .top },
             pinnedOrderProvider: { [] },
             searchModeProvider: { "exact" },
+            autoExpireOTPProvider: { false },
             onClearSystemPasteboard: {}
         )
     }
